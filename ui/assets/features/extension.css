@@ -1,0 +1,29 @@
+/* Browser extension page: two columns of instructions, the recents list, and the add status. */
+.xext{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:8px 56px;align-items:start}
+.xext__head{grid-column:1/-1;margin-bottom:8px}
+.xext__lede{max-width:54ch;margin-top:10px}
+.xext__col{min-width:0}
+.xext__col .h3{margin-top:28px}
+.xext__col .h3:first-child{margin-top:8px}
+.xext__col p{max-width:56ch}
+.xext__row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.xext__drag{margin-top:16px;padding:18px;border-radius:18px;background:var(--paper-2);
+  box-shadow:inset 0 2px 6px var(--sd-in)}
+.xext__grab{margin:0;letter-spacing:.1px}
+.xext__drag .xext__row{margin-top:12px}
+.xext__code{width:100%;margin-top:14px;font:400 13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink-2)}
+.xext__where{margin-top:34px}
+.xext__origin{margin-top:8px;font:400 14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);
+  overflow-wrap:anywhere}
+.xext__recent{display:flex;flex-direction:column;gap:2px;margin-top:12px}
+.xext__recent .opt{width:100%}
+.xext--add{grid-template-columns:minmax(0,1fr)}
+.xext__url{margin-top:10px;word-break:break-all;max-width:60ch}
+.xext__state{display:flex;align-items:center;gap:12px;margin-top:6px}
+.xext__state p{margin:0}
+.xext--add .xext__row{margin-top:20px}
+
+@media (max-width:860px){
+  .xext{grid-template-columns:minmax(0,1fr);gap:4px}
+  .xext__col .h3{margin-top:30px}
+}

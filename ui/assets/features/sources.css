@@ -1,0 +1,32 @@
+/* Sources: rows for feeds and supported sites, the import sheet's small controls. */
+
+.src { display: grid; gap: 10px; }
+.src-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.src-list { display: grid; }
+.src-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center;
+  padding: 14px 0; border-top: 1px solid var(--line); }
+.src-row:first-child { border-top: 0; }
+.src-main { min-width: 0; display: grid; gap: 3px; }
+.src-name { font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.src-note { line-height: 1.4; }
+.src-ex { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.src-ex:hover { text-decoration: underline; }
+.src-url { overflow-wrap: anywhere; }
+.src-flag { color: var(--err); font-size: var(--t-s); font-weight: 500; }
+.src-actions { display: flex; gap: 8px; align-items: center; }
+.src-detect { min-height: 18px; }
+.src-opts { display: grid; gap: 12px; }
+.src-field { font-weight: 500; }
+.src-num { max-width: 120px; min-height: 44px; }
+.src-check { white-space: normal; align-items: flex-start; }
+.src-check > span { display: grid; gap: 2px; }
+.src-check input { margin-top: 3px; }
+.src-feeds { margin-bottom: 24px; }
+.src-form { display: flex; }
+.src-form .well { flex: 1; }
+
+@media (max-width: 560px) {
+  .src-row { grid-template-columns: 1fr; }
+  .src-actions { justify-content: flex-start; }
+  .src-head { flex-wrap: wrap; }
+}

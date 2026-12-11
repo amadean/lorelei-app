@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Send to Lorelei</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="head">
+  <span class="mark" aria-hidden="true"></span>
+  <h1>Send to Lorelei</h1>
+</header>
+
+<div class="acts">
+  <button class="key key--ink" id="page" type="button">Read this page</button>
+  <button class="key" id="selection" type="button">Read selection</button>
+</div>
+
+<p class="status" id="status" role="status" aria-live="polite" hidden></p>
+
+<section class="recent" aria-labelledby="recentH">
+  <h2 id="recentH">Recently added</h2>
+  <ul id="recent"><li class="note">Loading</li></ul>
+</section>
+
+<footer class="foot">
+  <button class="link" id="open" type="button">Open Lorelei</button>
+  <button class="link" id="opts" type="button">Server address</button>
+</footer>
+
+<script src="popup.js"></script>
+</body>
+</html>

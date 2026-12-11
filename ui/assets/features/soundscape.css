@@ -1,0 +1,42 @@
+/* Soundscape: the ambience sheet. Colours come from the app variables, so both themes work. */
+
+.ss-intro { margin: 0; max-width: 46ch; }
+
+/* The scene list scrolls on its own so the volume, Auto and Silence stay reachable. */
+.ss-scenes {
+  display: flex; flex-direction: column; gap: 2px;
+  max-height: min(42vh, 340px); overflow-y: auto; padding: 0 6px 0 0;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 20px), transparent 100%);
+}
+.ss-scenes::-webkit-scrollbar { width: 8px; }
+.ss-scenes::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.ss-scenes::-webkit-scrollbar-track { background: transparent; }
+
+.ss-row { padding: 9px 10px; gap: 10px; background: none; box-shadow: none; }
+.ss-row:hover { background: var(--paper-2); }
+.ss-row[aria-pressed="true"] { background: var(--paper-2); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.ss-row__t { flex: 1; min-width: 0; }
+.ss-row__t > span:first-child { font: 500 15px/1.25 var(--f-ui); }
+
+.ss-controls { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+.ss-vol { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.ss-range { width: 100%; accent-color: var(--accent); }
+.ss-vol__v { min-width: 52px; text-align: right; }
+
+.ss-auto { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.ss-auto p { margin: 0; flex: 1; min-width: 150px; }
+.ss-auto__b[aria-pressed="true"] { background: var(--paper-2); color: var(--accent); box-shadow: inset 0 2px 4px var(--sd-in); }
+
+.ss-now { margin: 0; }
+.ss-now:empty { display: none; }
+
+.ss-foot { display: flex; gap: 8px; justify-content: space-between; }
+.ss-foot .key { flex: 1; justify-content: center; }
+
+@media (max-width: 520px) {
+  .ss-scenes { max-height: min(44vh, 360px); }
+  .ss-row__t > span:first-child { font-size: 14px; }
+}

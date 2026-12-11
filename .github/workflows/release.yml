@@ -1,0 +1,146 @@
+# Builds Lorelei for every platform and attaches the installers to a GitHub Release.
+#
+# Make a release: bump "version" in src-tauri/tauri.conf.json, commit, then
+#   git tag v0.9.0 && git push origin v0.9.0
+# The release is created as a draft so it can be checked before anyone sees it.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   ANDROID_KEYSTORE_BASE64   base64 of the release keystore (same key for every update)
+#   ANDROID_KEYSTORE_PASS     its password (store and key)
+#   ANDROID_KEY_ALIAS         usually "lorelei"
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # One job creates the draft release first, so the parallel builds below all upload to the
+  # same release instead of racing to create duplicates (tauri-action issue #914).
+  create-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.create.outputs.id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: echo "version=$(jq -r .version src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+      - id: create
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.version.outputs.version) }}
+          name: Lorelei ${{ steps.version.outputs.version }}
+          draft: true
+          body_path: docs/RELEASE_NOTES.md
+
+  desktop:
+    needs: create-release
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ''
+          - platform: macos-latest          # Apple Silicon
+            args: '--target aarch64-apple-darwin'
+          - platform: macos-latest          # Intel Macs
+            args: '--target x86_64-apple-darwin'
+          - platform: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - name: Linux build libraries
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - run: pnpm install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: ${{ matrix.args }}
+
+  android:
+    needs: create-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r29
+          link-to-sdk: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - run: pnpm install --frozen-lockfile
+      - name: Release key
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/lorelei.keystore"
+            echo "LORELEI_KEYSTORE=$RUNNER_TEMP/lorelei.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the APK will be unsigned and will not install."
+          fi
+      - name: Build APKs (one per phone type)
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          LORELEI_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          LORELEI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: pnpm tauri android build --apk --split-per-abi --target aarch64 --target armv7
+      - name: Name and upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.create-release.outputs.version }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.create-release.outputs.version) }}
+        run: |
+          out=src-tauri/gen/android/app/build/outputs/apk
+          mkdir -p dist
+          cp "$out/arm64/release/"*.apk "dist/Lorelei_${VERSION}_android-arm64.apk"
+          cp "$out/arm/release/"*.apk "dist/Lorelei_${VERSION}_android-armv7.apk"
+          gh release upload "$TAG" dist/*.apk --clobber

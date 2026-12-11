@@ -1,0 +1,32 @@
+/* Scan pages: the page list in the scan sheet. */
+.scan__pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.scan__pick .key{flex-direction:column;gap:6px;min-height:76px;font-size:var(--t-s)}
+.scan__pick .key .ico{width:22px;height:22px}
+.scan__pick label.key:focus-within{outline:2.5px solid var(--focus);outline-offset:3px}
+
+.scan__pages{display:flex;flex-direction:column;gap:8px;margin:2px 0 0;padding:0;list-style:none}
+.scan__page{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:8px 10px;border-radius:14px;background:var(--slip)}
+.scan__thumb{width:44px;height:56px;border-radius:8px;object-fit:cover;background:var(--paper-2);
+  box-sizing:border-box;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.scan__thumb--pdf .ico{width:20px;height:20px}
+.scan__meta{min-width:0}
+.scan__name{margin:0;font-size:var(--t-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan__meta .small{margin:2px 0 0}
+.scan__row-acts{display:flex;gap:6px}
+.scan__row-acts .key{width:36px;min-height:36px;border-radius:10px;padding:0}
+.scan__del:hover,.scan__del:focus-visible{color:var(--err)}
+
+.scan__foot{display:flex;gap:10px;align-items:center;margin-top:2px}
+.scan__foot .key--ink{flex:1}
+.scan__prog{display:flex;flex-direction:column;gap:8px}
+.scan__note{margin:0}
+
+.sheet__body.is-over{outline:2px dashed var(--accent);outline-offset:-8px;border-radius:18px}
+
+@media (max-width:520px){
+  .scan__page{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:7px 8px}
+  .scan__thumb{width:40px;height:52px}
+  .scan__row-acts .key{width:34px;min-height:34px}
+}

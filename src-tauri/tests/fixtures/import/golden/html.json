@@ -1,0 +1,128 @@
+{
+ "title": "Why a Reader Should Not Read the Navigation — The Margin",
+ "author": "",
+ "kind": "html",
+ "source": "",
+ "cover_ext": "jpg",
+ "has_cover": false,
+ "chapters": [
+  {
+   "title": "Why a Reader Should Not Read the Navigation",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "Why a Reader Should Not Read the Navigation",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "By Makise Kurisu · 12 March 2024",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Every page on the web is three documents stacked on top of each other: the article, the furniture around it, and the machinery that makes it move. A narrator should only ever see the first one.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "The furniture is easy to spot once you look for it. Menus repeat. Footers repeat. A cookie banner is a paragraph that exists to be dismissed.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "The test",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "The test",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Read the page aloud yourself, out loud, from the top. The moment you say something you would never say to another person, you have found furniture.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "q",
+     "text": "A page that begins with \"Skip to content\" has already told you what it thinks of its own content.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "What survives",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "What survives",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Headings, paragraphs, quotes. That is the whole vocabulary. Anything else — tables of figures, captions, footnotes — is shown but not spoken.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Keep the byline out of the reading flow.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Keep reference lists for the eyes.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "References",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "References",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "[1] Nielsen, J. \"How Users Read on the Web.\" 1997.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "[2] Poe, E. A. \"The Tell-Tale Heart.\" 1843.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  }
+ ]
+}

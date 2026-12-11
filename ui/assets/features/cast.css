@@ -1,0 +1,8 @@
+/* Character voices: only what the core styles do not already provide. */
+.cast-note { margin: 0; line-height: 1.45; }
+.cast-acts { display: flex; align-items: center; gap: 2px; }
+.cast-acts .key { width: 40px; min-height: 40px; padding: 0; }
+.cast-acts .key.is-playing { color: var(--accent); }
+.cast-foot { display: flex; gap: 10px; flex-wrap: wrap; }
+.cast-foot .key { flex: 1 1 140px; justify-content: center; }
+.voices .voice__tags { white-space: normal; }

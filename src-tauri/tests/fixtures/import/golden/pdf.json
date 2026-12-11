@@ -1,0 +1,90 @@
+{
+ "title": "Quarterly Notes",
+ "author": "Makise Kurisu",
+ "kind": "pdf",
+ "source": "",
+ "cover_ext": "png",
+ "has_cover": true,
+ "chapters": [
+  {
+   "title": "Quarterly Notes",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "1. Opening",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "The first page carries the argument, and the argument is simple: a reader that cannot tell a running header from a sentence will read the header aloud on every page.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "It was an extraordinary morning, the kind that starts with rain and ends with a decision.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Page numbers are the second problem. A numeral at the foot of the page is not prose, and no listener wants to hear it forty times in a row.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "The sentence that runs off the bottom of this page is the last thing the page says, and it does not stop here but keeps going into the next page, which is exactly how a page break should behave.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Repetition across pages is the only signal available without fonts: a line that sits in the top margin of every page is furniture, not text.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Hyphen joins matter for the same reason. A word broken at the end of a line must come back together, or the narrator reads a stumble.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "2. Closing",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "2. Closing",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "The last page exists to give the heuristics a normal amount of body text to keep, and to show that a numbered section heading starts a new chapter.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "A final page with one ordinary paragraph, so the fixture has three pages of text and the repeated-header rule has the three sightings it needs.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  }
+ ]
+}

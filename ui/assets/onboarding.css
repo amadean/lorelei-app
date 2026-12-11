@@ -1,0 +1,43 @@
+/* First run: the same paper, ink and Gambetta as the library, one card, nothing else. */
+.ob{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;
+  background:
+    radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--accent) 14%, var(--paper)) 0%, transparent 60%),
+    var(--paper);
+  animation:ob-in .6s var(--ease)}
+@keyframes ob-in{from{opacity:0}to{opacity:1}}
+.ob__card{position:relative;width:min(560px,100%);padding:44px 44px 36px;border-radius:28px;
+  background:var(--slip);box-shadow:inset 0 1px 0 var(--hi),0 2px 4px var(--sd1),0 40px 80px -30px var(--sd1);
+  display:flex;flex-direction:column;gap:14px;animation:lift .7s var(--spring)}
+.ob__mark{font:500 22px/1 var(--f-title);color:var(--accent);letter-spacing:-.01em}
+.ob__h{font:500 34px/1.12 var(--f-title);letter-spacing:-.015em;max-width:22ch;margin-top:6px}
+.ob__lead{font-size:17px;line-height:1.5;color:var(--ink);max-width:38ch}
+.ob__steps{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:16px}
+.ob__step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start}
+.ob__num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:var(--t-s);
+  background:var(--accent);color:var(--on-accent)}
+.ob__stepbody{display:grid;gap:4px;min-width:0}
+.ob__stept{font-weight:600;color:var(--ink);line-height:1.35;padding-top:4px}
+.ob__stepbody .small{color:var(--ink-2);line-height:1.5}
+.ob__open{margin-top:6px;justify-self:start;min-height:44px;padding:0 18px}
+.ob__privacy{margin-top:2px;line-height:1.5;color:var(--ink-2)}
+.ob__field{display:flex;gap:10px;margin-top:4px}
+.ob__input::placeholder{color:var(--ink-2);opacity:1}
+.ob__input{min-height:52px;font-size:15px;letter-spacing:.02em}
+.ob__paste{min-height:52px;flex:none}
+.ob__go{margin-top:4px;min-height:54px;font-size:16px}
+.ob__status{min-height:22px;color:var(--ink-2);display:flex;align-items:center;gap:8px}
+.ob__status[data-kind=err]{color:var(--err)}
+.ob__status[data-kind=ok]{color:var(--accent)}
+.ob__status.is-busy::before{content:"";width:14px;height:14px;border-radius:50%;flex:none;
+  border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.ob__close{position:absolute;top:14px;right:14px}
+body.ob-open{overflow:hidden}
+
+@media (max-width:520px){
+  .ob{padding:0;align-items:end;background:var(--paper)}
+  .ob__card{width:100%;border-radius:26px 26px 0 0;padding:30px 22px calc(26px + var(--sab))}
+  .ob__h{font-size:27px}
+  .ob__field{flex-wrap:wrap}
+  .ob__paste{flex:1}
+}
+@media (prefers-reduced-motion:reduce){.ob,.ob__card{animation:none}}

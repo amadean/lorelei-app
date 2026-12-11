@@ -1,0 +1,5 @@
+/* Android app settings section: spacing only, colours come from the app's variables. */
+.and { display: grid; gap: 10px; padding-top: 8px; }
+.and__dl { justify-self: start; }
+.and__steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.and__steps li { padding-left: 2px; }

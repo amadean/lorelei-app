@@ -1,0 +1,64 @@
+[package]
+name = "lorelei"
+version = "0.9.0"
+description = "Lorelei — your books, read aloud in natural voices"
+authors = ["Lorelei"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "lorelei_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-native-audio = { path = "../vendor/tauri-plugin-native-audio-1.0.5" }
+# Opening the Fish key page (and an exported MP3) in the system browser / player.
+tauri-plugin-opener = "2"
+
+# Engine core (store / segment / align / speech / lang / fish / engine / jobs)
+rusqlite = { version = "0.32", features = ["bundled"] }
+# One HTTP stack for the whole app: rustls (no system OpenSSL on Android/Windows), gzip/brotli for web pages.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream", "charset", "gzip", "brotli", "deflate"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "fs"] }
+sha2 = "0.11"
+hex = "0.4"
+base64 = "0.22"
+regex = "1"
+unicode-normalization = "0.1"
+thiserror = "2"
+anyhow = "1"
+futures = "0.3"
+
+# Importers (src/import): EPUB/DOCX zip + OPF XML, HTML, PDF text layer, links, Gutenberg
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "0.39"
+scraper = "0.29"
+ego-tree = "0.11"
+encoding_rs = "0.8"
+url = "2"
+lopdf = "0.36"
+# OS randomness on every platform (ids, job ids, the media-server token); already in the tree via tauri.
+getrandom = "0.3"
+
+[dev-dependencies]
+proptest = "1.8"
+wiremock = "0.6"
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+
+# The OS keychain, desktop only (Android has no keyring backend; the app falls back to a
+# 0600 file in the app data dir there, and on Linux boxes without a Secret Service).
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }

@@ -1,0 +1,210 @@
+/* Notes: highlight washes, the color chooser, note tooltips, the notebook page and quote cards.
+   Every color is a variable so both themes stay readable, and the reader's current-word mark keeps
+   its own stronger background on top of any highlight. */
+
+:root {
+  --nt-yellow: #E8D48F;
+  --nt-green: #ABD6A9;
+  --nt-blue: #B4CFE8;
+  --nt-pink: #EBBFCE;
+  --nt-yellow-dot: #C9A227;
+  --nt-green-dot: #3E8F55;
+  --nt-blue-dot: #3F7BAE;
+  --nt-pink-dot: #B85C82;
+}
+
+[data-theme=dark] {
+  --nt-yellow: #4A3D14;
+  --nt-green: #1F3D2B;
+  --nt-blue: #1E3449;
+  --nt-pink: #43222F;
+}
+
+/* ---------- highlight washes on the reader's word spans ---------- */
+.w.nt-hl:not(.is-now) {
+  background: var(--nt-bg);
+  color: var(--ink);
+  border-radius: 3px;
+  box-shadow: none;
+}
+.w.nt-yellow { --nt-bg: var(--nt-yellow); }
+.w.nt-green { --nt-bg: var(--nt-green); }
+.w.nt-blue { --nt-bg: var(--nt-blue); }
+.w.nt-pink { --nt-bg: var(--nt-pink); }
+.w.nt-hl[data-nt]:not(.is-now) {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, var(--ink) 50%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.w.nt-hl:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* ---------- note tooltip ---------- */
+.nt-tip {
+  position: fixed;
+  z-index: 70;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .08);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: var(--t-s);
+  line-height: 1.45;
+  color: var(--ink);
+  animation: lift .18s var(--ease);
+  pointer-events: none;
+}
+.nt-tip__t { min-width: 0; overflow-wrap: anywhere; }
+
+.nt-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px;
+  background: var(--nt-dot, var(--accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.nt-dot--yellow { --nt-dot: var(--nt-yellow-dot); }
+.nt-dot--green { --nt-dot: var(--nt-green-dot); }
+.nt-dot--blue { --nt-dot: var(--nt-blue-dot); }
+.nt-dot--pink { --nt-dot: var(--nt-pink-dot); }
+
+/* ---------- color chooser ---------- */
+.nt-pick {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .08);
+  animation: lift .2s var(--ease);
+}
+.nt-pick__b {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; cursor: pointer;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: transform .2s var(--spring);
+}
+.nt-pick__b:hover { transform: translateY(-1px); }
+.nt-pick__b:active { transform: scale(.95); }
+.nt-pick__b[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--raised); }
+.nt-pick__b--yellow { --sw: var(--nt-yellow-dot); }
+.nt-pick__b--green { --sw: var(--nt-green-dot); }
+.nt-pick__b--blue { --sw: var(--nt-blue-dot); }
+.nt-pick__b--pink { --sw: var(--nt-pink-dot); }
+.nt-chips { display: flex; gap: 6px; }
+
+/* ---------- note sheet ---------- */
+.nt-quote {
+  margin: 0 0 4px;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--accent);
+  font: 500 17px/1.5 var(--f-title);
+  color: var(--ink);
+  max-height: 9em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.nt-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.sheet__body .field { margin-top: 12px; }
+.sheet__body .nt-quote + .field { margin-top: 8px; }
+
+/* ---------- quote card ---------- */
+.nt-card {
+  display: block;
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  border-radius: 16px;
+  background: var(--paper-2);
+  box-shadow: inset 0 1px 0 var(--hi), 0 12px 28px -18px var(--sd1);
+}
+.sheet__body .nt-card + .nt-actions { margin-top: 16px; }
+
+/* ---------- lists (Contents tab, document sheet, notebook) ---------- */
+.nt-loading { display: flex; align-items: center; gap: 10px; padding: 22px 12px; color: var(--ink-2); font-size: var(--t-s); }
+.nt-empty { display: grid; gap: 6px; padding: 26px 12px; }
+.nt-empty .h3 { font: 500 20px/1.3 var(--f-title); }
+.nt-list { display: grid; gap: 10px; }
+.nt-group { display: grid; gap: 8px; margin-bottom: 24px; }
+.nt-group__h {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 0 4px; min-height: 26px;
+}
+.nt-group__h .h3 { font: 500 19px/1.25 var(--f-title); }
+.nt-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--ink-2) 45%, transparent);
+  white-space: nowrap;
+}
+.nt-link .ico { width: 15px; height: 15px; }
+.nt-link:hover { color: var(--accent); text-decoration-color: currentColor; }
+.nt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 10px 12px 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 var(--hi), 0 1px 1px var(--sd1);
+}
+.nt-open {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  border-radius: 10px;
+  min-width: 0;
+  padding-left: 15px;      /* one text rail: quote, note and meta all start here */
+}
+.nt-open:focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.nt-row__q {
+  display: block;
+  margin-left: -15px;
+  padding-left: 12px;
+  border-left: 3px solid var(--nt-bar, var(--accent));
+  font: 500 16px/1.45 var(--f-title);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.nt-row__n { display: block; font-size: var(--t-s); line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.nt-row__m { display: block; }
+.nt-row--yellow { --nt-bar: var(--nt-yellow-dot); }
+.nt-row--green { --nt-bar: var(--nt-green-dot); }
+.nt-row--blue { --nt-bar: var(--nt-blue-dot); }
+.nt-row--pink { --nt-bar: var(--nt-pink-dot); }
+.nt-del { width: 38px; min-height: 38px; color: var(--ink-2); }
+.nt-del:hover { color: var(--err); }
+
+/* the Contents sheet is a narrow column: keep rows compact */
+#tocFeat .nt-row { padding: 10px 8px 10px 12px; }
+#tocFeat .nt-row__q { font-size: 15px; }
+
+/* ---------- notebook page ---------- */
+.view--x .nt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.view--x .nt-head .h2 { font: 500 30px/1.15 var(--f-title); }
+.nt-search { max-width: 520px; margin-bottom: 6px; }
+.nt-well { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 48px; }
+.nt-well .ico { width: 18px; height: 18px; color: var(--ink-2); }
+.nt-input {
+  flex: 1; min-width: 0; min-height: 46px; padding: 0;
+  border: 0; background: none; outline: none; color: var(--ink); font: inherit;
+}
+.nt-input::placeholder { color: var(--ink-2); opacity: .85; }
+.nt-count { margin: 8px 2px 0; }
+.nt-groups { margin-top: 18px; }
+.view--x .nt-row { padding: 16px 14px 16px 20px; }
+.view--x .nt-row__q { font-size: 18px; }
+
+@media (max-width: 640px) {
+  .nt-pick__b { width: 44px; height: 44px; }
+  .view--x .nt-head .h2 { font-size: 26px; }
+  .nt-row { grid-template-columns: minmax(0, 1fr) auto; }
+}

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://*.fish.audio asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#E3EAE6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Lorelei</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=gambetta@400,500&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8v16Z"/><path d="M5 19V5"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4Z"/><path d="M19 5v14"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+<symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 18v-6M9 15l3-3 3 3"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-paste" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-voice" viewBox="0 0 24 24"><path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5Z"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-follow" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M4 4h16v12l-4 4H4Z"/><path d="M16 20v-4h4M8 9h8M8 13h5"/></symbol>
+<symbol id="i-highlight" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+<symbol id="i-ask" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-wand" viewBox="0 0 24 24"><path d="m15 4-1 1M19 8l1-1M14 9l-9 9a1.4 1.4 0 0 0 2 2l9-9M18 2v2M22 6h-2M20 2l-1 1"/></symbol>
+<symbol id="i-globe2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3ZM3 19a2 2 0 0 0 2 2h1v-6H3Z"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+<symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+</defs></svg>
+
+<header class="topbar homebar" id="homebar">
+  <h1 class="wordmark"><a href="#/library">Lorelei</a></h1>
+  <nav class="tabs" aria-label="Sections" id="tabs">
+    <a class="tab" href="#/library" data-tab="library">Library</a>
+    <a class="tab" href="#/discover" data-tab="discover">Discover</a>
+  </nav>
+  <div class="topbar__end">
+    <button class="key key--icon js-theme" type="button" aria-label="Switch theme"><svg class="ico"><use href="#i-moon"/></svg></button>
+    <button class="key key--icon js-settings" type="button" aria-label="Settings"><svg class="ico"><use href="#i-gear"/></svg></button>
+  </div>
+</header>
+
+<main id="library" class="view view--library" aria-label="Library" hidden>
+  <section class="resume" id="resumeWrap" aria-label="Continue listening" hidden>
+    <div id="resume"></div>
+  </section>
+  <section class="import" aria-labelledby="importH">
+    <h2 class="h2" id="importH">Add to library</h2>
+    <div class="import__row">
+      <label class="key key--wide"><input type="file" id="fileInput" class="sr" accept=".epub,.pdf,.docx,.txt,.md,.markdown,.html,.htm,image/*"><svg class="ico"><use href="#i-file"/></svg><span>File</span></label>
+      <button class="key key--wide js-mode" type="button" data-mode="link" aria-expanded="false"><svg class="ico"><use href="#i-link"/></svg><span>Link</span></button>
+      <button class="key key--wide js-mode" type="button" data-mode="paste" aria-expanded="false"><svg class="ico"><use href="#i-paste"/></svg><span>Paste text</span></button>
+      <span class="import__feat" id="featImport"></span>
+    </div>
+    <form class="import__field" id="linkForm" hidden>
+      <input id="linkInput" class="well" type="url" required placeholder="https://" aria-label="Article link">
+      <button class="key key--ink" type="submit">Add</button>
+    </form>
+    <form class="import__paste" id="pasteForm" hidden>
+      <input id="pasteTitle" class="well" type="text" placeholder="Title (optional)" aria-label="Title">
+      <textarea id="pasteText" class="well well--area" required placeholder="Paste the text you want to hear" aria-label="Text"></textarea>
+      <button class="key key--ink" type="submit">Add</button>
+    </form>
+    <p class="small muted import__note">You can also drop a file anywhere on this window.</p>
+    <div class="import__busy small" id="importBusy" role="status" hidden><span class="spin"></span><span id="importBusyText">Adding</span></div>
+    <p class="import__err small" id="importErr" role="alert" hidden></p>
+  </section>
+  <div id="featLibrary" class="feat-sections"></div>
+  <section class="shelf" aria-labelledby="shelfH">
+    <h2 class="h2" id="shelfH">Library <span class="muted" id="shelfCount"></span></h2>
+    <ol class="stack" id="stack"></ol>
+    <div class="empty" id="empty" hidden>
+      <p class="empty__t">Nothing to listen to yet</p>
+      <p class="muted">Add a book, a link to an article, or some text, and Lorelei reads it to you.</p>
+      <a class="key key--wide" href="#/discover"><svg class="ico"><use href="#i-book"/></svg><span>Find a free classic</span></a>
+    </div>
+  </section>
+</main>
+
+<main id="discover" class="view view--discover" aria-label="Discover" hidden>
+  <form class="search" id="discoverForm" role="search">
+    <input id="discoverQ" class="well" type="search" placeholder="Search free classics" aria-label="Search public-domain books">
+    <button class="key key--ink" type="submit"><svg class="ico"><use href="#i-search"/></svg><span>Search</span></button>
+  </form>
+  <div id="featDiscover" class="feat-sections"></div>
+  <p class="small muted discover__note" id="discoverNote">Public-domain books from Project Gutenberg. Tap one to add it and start reading.</p>
+  <ol class="stack stack--discover" id="discoverList"></ol>
+  <button class="key key--wide discover__more" id="discoverMore" type="button" hidden>More books</button>
+</main>
+<main id="xview" class="view view--x" aria-live="polite" hidden></main>
+<main id="reader" class="view view--reader" aria-label="Reader" hidden>
+  <header class="topbar topbar--reader">
+    <a class="key key--icon" href="#/library" aria-label="Back to library"><svg class="ico"><use href="#i-back"/></svg></a>
+    <div class="rtitle">
+      <span class="rtitle__book" id="rBook"></span>
+      <span class="rtitle__chap small muted" id="rChap"></span>
+    </div>
+    <div class="topbar__end">
+      <span class="feat-buttons" id="featReaderButtons"></span>
+      <button class="key key--icon js-toc hide-phone" type="button" aria-label="Chapters and bookmarks" aria-haspopup="dialog"><svg class="ico"><use href="#i-list"/></svg></button>
+      <button class="key key--icon js-bookmark hide-phone" type="button" aria-pressed="false" aria-label="Bookmark this paragraph"><svg class="ico"><use href="#i-bookmark"/></svg></button>
+      <button class="key key--icon js-theme" type="button" aria-label="Switch theme"><svg class="ico"><use href="#i-moon"/></svg></button>
+      <button class="key key--icon js-more" type="button" aria-label="More actions" aria-haspopup="dialog"><svg class="ico"><use href="#i-dots"/></svg></button>
+    </div>
+  </header>
+  <div class="folio">
+    <aside class="margin margin-l" aria-label="Where you are">
+      <p class="m-chap" id="mChap"></p>
+      <p class="small muted" id="mChapOf"></p>
+      <p class="m-big tnum" id="mChapPct"></p>
+      <p class="small muted" id="mChapLeft"></p>
+      <span class="m-rule"></span>
+      <p class="m-big tnum" id="mBookPct"></p>
+      <p class="small muted" id="mBookLeft"></p>
+    </aside>
+    <article class="page" id="page">
+      <h2 class="chapter" id="chapterTitle"></h2>
+      <div id="text" class="text"></div>
+      <div class="endslip" id="endslip" hidden>
+        <p class="endslip__t" id="endTitle"></p>
+        <p class="muted" id="endNote"></p>
+        <button class="key key--wide" id="endNext" type="button"></button>
+      </div>
+    </article>
+    <aside class="margin margin-r" aria-label="Listening">
+      <button class="voice-chip js-voice" type="button"><span class="vc-face" id="mFace"></span><span class="vc-txt"><span class="vc-name" id="mVoice"></span><span class="small muted">Change voice</span></span></button>
+      <p class="small m-state" id="mState"></p>
+      <p class="small muted m-h" id="mMarksH">Bookmarks</p>
+      <ul class="m-marks" id="mMarks"></ul>
+    </aside>
+  </div>
+  <button class="key tovoice" id="toVoice" type="button" hidden><svg class="ico"><use href="#i-follow"/></svg><span>Back to voice</span></button>
+  <footer class="dock" id="dock" aria-label="Player">
+    <div class="dock__progress">
+      <span class="small tnum" id="tNow">0%</span>
+      <div class="groove" id="groove" role="slider" tabindex="0" aria-label="Chapter progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="groove__fill" id="grooveFill"></div>
+        <div class="groove__ticks" id="grooveTicks"></div>
+      </div>
+      <span class="small tnum" id="tLeft"></span>
+    </div>
+    <div class="transport">
+      <button class="key key--round key--sm js-bookmark" type="button" aria-pressed="false" aria-label="Bookmark this paragraph"><svg class="ico"><use href="#i-bookmark"/></svg></button>
+      <button class="key key--round js-prev" type="button" aria-label="Previous paragraph"><svg class="ico"><use href="#i-prev"/></svg></button>
+      <button class="play" id="play" type="button" aria-label="Play" data-state="paused">
+        <span class="play__cap"><svg class="ico ico--fill play__i play__i--play"><use href="#i-play"/></svg><svg class="ico ico--fill play__i play__i--pause"><use href="#i-pause"/></svg><span class="play__spin" aria-hidden="true"></span></span>
+      </button>
+      <button class="key key--round js-next" type="button" aria-label="Next paragraph"><svg class="ico"><use href="#i-next"/></svg></button>
+      <button class="key key--round key--sm js-toc" type="button" aria-label="Chapters and bookmarks" aria-haspopup="dialog"><svg class="ico"><use href="#i-list"/></svg></button>
+    </div>
+    <div class="tray" role="group" aria-label="Listening options">
+      <button class="key chip js-voice" type="button" aria-haspopup="dialog"><svg class="ico"><use href="#i-voice"/></svg><span id="voiceName">Voice</span></button>
+      <button class="key chip js-sleep" type="button" aria-haspopup="dialog" aria-label="Sleep timer"><svg class="ico"><use href="#i-timer"/></svg><span id="sleepLabel">Sleep</span></button>
+      <span class="feat-buttons" id="featTray"></span>
+      <div class="speed" role="group" aria-label="Reading speed">
+        <button class="key key--sq js-slower" type="button" aria-label="Slower"><svg class="ico"><use href="#i-minus"/></svg></button>
+        <output class="speed__val tnum" id="speedVal" aria-live="polite">1×</output>
+        <button class="key key--sq js-faster" type="button" aria-label="Faster"><svg class="ico"><use href="#i-plus"/></svg></button>
+      </div>
+    </div>
+    <p class="status small muted" id="status" aria-live="polite"></p>
+  </footer>
+</main>
+
+<aside class="mini" id="mini" aria-label="Now playing" data-state="paused" hidden>
+  <div class="mini__line" aria-hidden="true"><i id="miniFill"></i></div>
+  <button class="mini__open" id="miniOpen" type="button">
+    <span class="mini__cover" id="miniCover" aria-hidden="true"></span>
+    <span class="mini__txt">
+      <span class="mini__title" id="miniTitle"></span>
+      <span class="mini__chap small muted" id="miniChap"></span>
+    </span>
+  </button>
+  <button class="key key--round key--sm mini__play" id="miniPlay" type="button" aria-label="Play">
+    <svg class="ico ico--fill mini__i mini__i--play"><use href="#i-play"/></svg>
+    <svg class="ico ico--fill mini__i mini__i--pause"><use href="#i-pause"/></svg>
+  </button>
+</aside>
+
+<dialog class="sheet" id="voiceSheet" aria-labelledby="voiceH">
+  <div class="sheet__head"><h2 class="h2" id="voiceH">Voice</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <p class="sheet__sub small muted" id="voiceFor"></p>
+  <form class="sheet__search" id="voiceForm" role="search">
+    <input class="well" id="voiceQ" type="search" placeholder="Search voices" aria-label="Search voices">
+    <label class="check small"><input type="checkbox" id="voiceMine"> Mine</label>
+  </form>
+  <div class="sheet__lang" id="voiceLangRow" hidden>
+    <button class="key chip" id="voiceLang" type="button" aria-pressed="true"><svg class="ico"><use href="#i-globe2"/></svg><span id="voiceLangTxt">This language</span></button>
+    <span class="small muted" id="voiceLangHint"></span>
+  </div>
+  <div class="sheet__delivery" id="voiceDelivery" hidden>
+    <span class="small muted">Delivery</span>
+    <div class="seg seg--inline" role="radiogroup" aria-label="Delivery" id="deliverySeg">
+      <button class="seg__b" role="radio" type="button" data-del="subtle" aria-checked="false">Subtle</button>
+      <button class="seg__b" role="radio" type="button" data-del="balanced" aria-checked="true">Balanced</button>
+      <button class="seg__b" role="radio" type="button" data-del="expressive" aria-checked="false">Expressive</button>
+    </div>
+  </div>
+  <ul class="voices" id="voices"></ul>
+  <div class="sheet__foot"><button class="key" id="voiceMore" type="button" hidden>More voices</button><span class="small muted" id="voiceTotal"></span></div>
+</dialog>
+
+<dialog class="sheet" id="tocSheet" aria-labelledby="tocH">
+  <div class="sheet__head"><h2 class="h2" id="tocH">Contents</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="seg" role="tablist" aria-label="Contents" id="tocTabs">
+    <button class="seg__b" role="tab" type="button" id="tabChap" aria-selected="true">Chapters</button>
+    <button class="seg__b" role="tab" type="button" id="tabMarks" aria-selected="false">Bookmarks</button>
+  </div>
+  <ol class="toc" id="tocList"></ol>
+  <ul class="toc" id="marksList" hidden></ul>
+  <div class="toc" id="tocFeat" hidden></div>
+</dialog>
+
+<dialog class="sheet sheet--small" id="sleepSheet" aria-labelledby="sleepH">
+  <div class="sheet__head"><h2 class="h2" id="sleepH">Sleep timer</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="opts" id="sleepOpts"></div>
+</dialog>
+
+<dialog class="sheet sheet--small" id="moreSheet" aria-labelledby="moreH">
+  <div class="sheet__head"><h2 class="h2" id="moreH">This document</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="opts">
+    <button class="opt js-convo" type="button"><svg class="ico"><use href="#i-chat"/></svg><span>Make a conversation<span class="small muted">Two hosts talk it through</span></span></button>
+    <button class="opt js-export" type="button"><svg class="ico"><use href="#i-download"/></svg><span>Download as MP3<span class="small muted">Whole document or this chapter</span></span></button>
+    <button class="opt js-offline" id="offlineBtn" type="button"><svg class="ico"><use href="#i-headphones"/></svg><span><span id="offlineLabel">Download for offline</span><span class="small muted" id="offlineNote">Listen without a connection</span></span></button>
+    <div class="job" id="offlineJob" hidden><div class="line"><i id="offlineBar"></i></div><p class="small muted" id="offlineDetail" aria-live="polite"></p></div>
+    <div class="opts" id="featDocActions"></div>
+    <button class="opt js-settings" type="button"><svg class="ico"><use href="#i-gear"/></svg><span>Settings<span class="small muted">Default voice, theme, pronunciation</span></span></button>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="convoSheet" aria-labelledby="convoH">
+  <div class="sheet__head"><h2 class="h2" id="convoH">Make a conversation</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="sheet__body">
+    <p class="muted">Two hosts discuss this document. It becomes a new item in your library.</p>
+    <label class="field"><span>Length <output id="convoMinOut" class="tnum">6 min</output></span><input type="range" id="convoMin" min="2" max="20" step="1" value="6"></label>
+    <div class="hosts">
+      <button class="key key--wide host" type="button" data-host="0"><span class="vc-face"></span><span class="host__txt"><span class="small muted">First host</span><span class="host__name"></span></span></button>
+      <button class="key key--wide host" type="button" data-host="1"><span class="vc-face"></span><span class="host__txt"><span class="small muted">Second host</span><span class="host__name"></span></span></button>
+    </div>
+    <div class="job" id="convoJob" hidden><div class="line"><i id="convoBar"></i></div><p class="small muted" id="convoDetail" aria-live="polite"></p></div>
+    <button class="key key--ink key--wide" id="convoGo" type="button">Make it</button>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="exportSheet" aria-labelledby="exportH">
+  <div class="sheet__head"><h2 class="h2" id="exportH">Download as MP3</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="sheet__body">
+    <div class="opts opts--radio" role="radiogroup" aria-label="What to download">
+      <label class="opt"><input type="radio" name="exp" value="doc" checked><span>Whole document<span class="small muted" id="expDocNote"></span></span></label>
+      <label class="opt"><input type="radio" name="exp" value="chapter"><span>This chapter<span class="small muted" id="expChapNote"></span></span></label>
+    </div>
+    <div class="job" id="exportJob" hidden><div class="line"><i id="exportBar"></i></div><p class="small muted" id="exportDetail" aria-live="polite"></p></div>
+    <a class="key key--ink key--wide" id="exportLink" href="#" download hidden><svg class="ico"><use href="#i-download"/></svg><span>Save the MP3</span></a>
+    <button class="key key--ink key--wide" id="exportGo" type="button">Prepare MP3</button>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="settingsSheet" aria-labelledby="setH">
+  <div class="sheet__head"><h2 class="h2" id="setH">Settings</h2><button class="key key--icon js-close" type="button" aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  <div class="sheet__body">
+    <div class="row"><span>Default voice</span><button class="key chip" id="setVoice" type="button"><span class="vc-face"></span><span id="setVoiceName">Voice</span></button></div>
+    <div class="row"><span>Theme</span><div class="seg seg--inline" role="radiogroup" aria-label="Theme" id="setTheme">
+      <button class="seg__b" role="radio" type="button" data-v="auto">Auto</button><button class="seg__b" role="radio" type="button" data-v="light">Light</button><button class="seg__b" role="radio" type="button" data-v="dark">Dark</button></div></div>
+    <label class="row"><span>Skip references and captions</span><input type="checkbox" id="setSkip" class="switch"></label>
+    <h3 class="h3">Pronunciation</h3>
+    <p class="small muted">Teach the voice how to say names and unusual words.</p>
+    <ul class="lex" id="lexList"></ul>
+    <div class="lex__actions"><button class="key" id="lexAdd" type="button"><svg class="ico"><use href="#i-plus"/></svg><span>Add a word</span></button><button class="key key--ink" id="lexSave" type="button">Save words</button></div>
+    <div id="offlineList" class="offline-settings"></div>
+    <div id="featSettings"></div>
+  </div>
+</dialog>
+
+<div class="drop" id="drop" hidden><div class="drop__slip"><svg class="ico"><use href="#i-file"/></svg><p>Drop to add to your library</p></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button class="key chip" id="toastAct" type="button" hidden></button></div>
+<audio id="audio" preload="auto"></audio>
+<script type="module" src="/assets/bridge.js"></script>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

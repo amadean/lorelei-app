@@ -1,0 +1,113 @@
+/* Reading display · text sheet, focus mode, listen only, high contrast.
+   Everything visual is scoped to .view--reader; the classes and custom properties
+   live on <html> and are set by display.js. Core app.css is never touched. */
+
+/* highlight colour comes from the theme palette, so both themes stay readable */
+html[data-rd-color=mark]{--rd-hl-bg:var(--mark);--rd-hl-fg:var(--mark-ink)}
+html[data-rd-color=accent]{--rd-hl-bg:var(--accent);--rd-hl-fg:var(--on-accent)}
+html[data-rd-color=ink]{--rd-hl-bg:var(--ink);--rd-hl-fg:var(--paper)}
+
+/* ---------- type ---------- */
+html .view--reader .para{font-size:var(--rd-size,19px);line-height:var(--rd-lh,1.66)}
+html .view--reader .para--h{font-size:calc(var(--rd-size,19px) * 1.28);line-height:1.24}
+html .view--reader .para.is-skip{font-size:var(--t-ui);line-height:1.55}
+html .view--reader .para.is-skip.para--h{font-size:calc(var(--rd-size,19px) * 1.02)}
+html .view--reader .text{gap:var(--rd-gap,6px)}
+
+/* text-align belongs on the block: .para__text is an inline span and would ignore it */
+html .view--reader .para{text-align:left;hyphens:manual;-webkit-hyphens:manual}
+html[data-rd-align=justify] .view--reader .para{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+html[data-rd-align=justify] .view--reader .para--h{text-align:left;hyphens:manual;-webkit-hyphens:manual}
+
+html[data-rd-font=book] .view--reader .para__text{font-family:var(--f-title)}
+
+/* measure width: the folio column, and the same column on wide screens */
+html .view--reader .folio{grid-template-columns:minmax(0,var(--rd-measure,720px))}
+@media (min-width:1200px){
+  html .view--reader .folio{grid-template-columns:minmax(0,1fr) minmax(0,var(--rd-measure,720px)) minmax(0,1fr)}
+}
+
+/* ---------- highlight styles ---------- */
+html .view--reader .w.is-now{background:var(--rd-hl-bg);color:var(--rd-hl-fg);box-shadow:none}
+html[data-rd-hl=mark] .view--reader .w.is-now{box-shadow:0 2px 0 var(--rd-hl-bg),0 0 14px var(--mark-glow)}
+html[data-rd-hl=underline] .view--reader .w.is-now,
+html[data-rd-hl=sentence] .view--reader .w.is-now{
+  background:none;color:inherit;box-shadow:none;text-decoration:underline;
+  text-decoration-color:var(--rd-hl-bg);text-decoration-thickness:.09em;text-underline-offset:.18em}
+html[data-rd-hl=none] .view--reader .w.is-now{background:none;color:inherit;box-shadow:none}
+html[data-rd-hl=sentence] .view--reader ::highlight(rd-sentence){
+  background-color:color-mix(in oklab,var(--rd-hl-bg) 34%,transparent)}
+
+/* ---------- focus mode: only the paragraph being read stays lit ---------- */
+html.rd-focus .view--reader .text:has(.para.is-current) .para:not(.is-current){opacity:.16}
+html.rd-focus .view--reader .text:has(.para.is-current) .para.is-done{opacity:.12}
+html.rd-focus .view--reader .para.is-current{opacity:1}
+
+/* ---------- listen only: the text leaves, a calm card stays ---------- */
+html.rd-listen .view--reader #text,
+html.rd-listen .view--reader #chapterTitle,
+html.rd-listen .view--reader .endslip,
+html.rd-listen .view--reader .margin,
+html.rd-listen .view--reader #toVoice{display:none!important}
+/* with both margins gone the page would auto-place into the narrow first column */
+html.rd-listen .view--reader .folio{grid-template-columns:minmax(0,var(--rd-measure,720px))}
+
+.disp-now{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;
+  min-height:calc(100vh - var(--dock-h,240px) - 170px);
+  padding:calc(var(--dock-h,240px) * .22) 8px calc(var(--dock-h,240px) * .3)}
+.disp-now__t{font:500 clamp(30px,4.4vw,46px)/1.12 var(--f-title);letter-spacing:-.01em;
+  max-width:24ch;text-wrap:balance;margin:0}
+.disp-now__c{font-size:var(--t-ui);max-width:36ch}
+.disp-now__bar{width:min(300px,72%);height:4px;border-radius:4px;background:var(--paper-2);overflow:hidden;
+  box-shadow:inset 0 1px 2px var(--sd-in)}
+.disp-now__bar > i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);
+  transition:width .6s var(--ease)}
+.disp-now__s{font-size:var(--t-s)}
+@media (prefers-reduced-motion:no-preference){.disp-now{animation:lift .6s var(--spring)}}
+
+/* ---------- the Text sheet ---------- */
+.disp-preview{flex:none;display:flex;flex-direction:column;gap:var(--rd-gap,6px);padding:14px 16px;border-radius:14px;
+  background:var(--paper-2);box-shadow:inset 0 2px 4px var(--sd-in)}
+.disp-sample{font-size:var(--rd-size,19px);line-height:var(--rd-lh,1.66);margin:0;text-align:left}
+html[data-rd-font=book] .disp-sample{font-family:var(--f-title)}
+html[data-rd-align=justify] .disp-sample{text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+
+.disp-aa{font:600 15px/1 var(--f-ui);letter-spacing:.01em}
+.disp-field{flex:none;display:flex;flex-direction:column;gap:8px}
+.disp-lab{display:flex;flex-direction:column;gap:2px}
+.disp-field__l{font-weight:500}
+.disp-step{display:flex;align-items:center;gap:8px}
+.disp-val{flex:1;text-align:center;font-size:var(--t-s);color:var(--ink-2)}
+.disp-sw{display:flex;gap:8px}
+.disp-sw__b{flex:1;min-width:0;padding:0 10px;gap:8px;font-size:var(--t-s);border-radius:12px}
+.disp-sw__dot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px var(--line)}
+.disp-sw__b[data-c=mark] .disp-sw__dot{background:var(--mark)}
+.disp-sw__b[data-c=accent] .disp-sw__dot{background:var(--accent)}
+.disp-sw__b[data-c=ink] .disp-sw__dot{background:var(--ink)}
+.disp-sw__b[aria-checked=true]{outline:2px solid var(--focus);outline-offset:2px}
+
+/* ---------- contrast ---------- */
+/* Core dims paragraphs to .62 once they are behind the voice; on the light paper that
+   lands under 4.5:1 for body text, so finished paragraphs sit at .78 here instead. */
+html .view--reader .para.is-done{opacity:.78}
+
+@media (prefers-contrast:more){
+  html .view--reader .para{opacity:1;color:var(--ink)}
+  html .view--reader .para.is-done{opacity:.88}
+  html .view--reader .para--q{color:var(--ink)}
+  html .view--reader .para.is-current{box-shadow:inset 0 0 0 2px var(--ink)}
+  html .view--reader .w.is-now{outline:2px solid var(--ink);outline-offset:1px}
+  html.rd-focus .view--reader .text:has(.para.is-current) .para:not(.is-current){opacity:.45}
+  .disp-preview{background:var(--paper);box-shadow:inset 0 0 0 1px var(--ink)}
+  .disp-now__p{color:var(--ink)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  html .view--reader .para{transition:none}
+  .disp-now{animation:none}
+}
+
+@media (max-width:860px){
+  .disp-now{min-height:calc(100vh - var(--dock-h,240px) - 120px);gap:10px}
+  .disp-now__t{font-size:clamp(26px,7.4vw,34px)}
+}

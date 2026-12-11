@@ -1,0 +1,51 @@
+/* Ask the book: a quiet reading panel. Everything is drawn from the core palette. */
+/* the thread scrolls under the input row; a short fade says there is more */
+#askSheet .sheet__body{mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent)}
+.ask__scopes{display:flex;flex-wrap:wrap;gap:8px}
+.ask__scopes .key{font-weight:500}
+
+.ask__summary{display:flex;flex-direction:column;gap:12px;padding:16px 16px 14px;border-radius:16px;
+  background:var(--paper-2);box-shadow:inset 0 2px 4px var(--sd-in)}
+.ask__sum{font:400 var(--t-read)/1.55 var(--f-ui);color:var(--ink);letter-spacing:-.002em}
+
+.ask__thread{display:flex;flex-direction:column;gap:22px}
+.ask__hint{padding:6px 0}
+.ask__turn{display:flex;flex-direction:column;gap:10px}
+.ask__q{font-weight:600;color:var(--ink)}
+.ask__a{display:flex;flex-direction:column;gap:12px;padding-left:14px;border-left:2px solid var(--line)}
+.ask__text{font:400 var(--t-read)/1.6 var(--f-ui);color:var(--ink);overflow-wrap:anywhere}
+.ask__wait{display:flex;align-items:center;gap:10px}
+
+.ask__cites{display:flex;flex-direction:column;gap:8px}
+.ask__cite{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px;border:0;
+  border-radius:12px;background:var(--paper-2);color:var(--ink);cursor:pointer;
+  box-shadow:inset 0 1px 0 var(--hi),0 1px 1px var(--sd1);transition:background .2s,transform .3s var(--spring)}
+.ask__cite:hover{background:var(--raised)}
+.ask__cite:active{transform:scale(.99)}
+.ask__cite:focus-visible{outline:2.5px solid var(--focus);outline-offset:2px}
+.ask__quote{font:400 15px/1.45 var(--f-title);color:var(--ink);overflow-wrap:anywhere}
+.ask__quote::before{content:""}
+.ask__where{display:flex;align-items:center;gap:6px;font-family:var(--f-ui)}
+.ask__where .ico{width:14px;height:14px;flex:none}
+
+.ask__acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ask__acts .key{min-height:38px;font-size:var(--t-s)}
+.ask__acts .small{margin-left:2px}
+.ask__listen.is-playing{color:var(--accent)}
+
+.ask__chips{display:flex;flex-direction:column;gap:6px}
+.ask__chips:empty{display:none}
+.ask__chips .key{justify-content:flex-start;min-height:44px;height:auto;padding:10px 14px;text-align:left;
+  font-size:var(--t-s);font-weight:400;white-space:normal;line-height:1.4}
+
+.ask__foot{padding:12px 24px calc(18px + var(--sab));border-top:1px solid var(--line);background:var(--slip);flex:none}
+.ask__form{display:flex;gap:10px;align-items:center}
+.ask__form .well{min-height:46px}
+.ask__send{min-height:46px;padding:0 16px}
+
+@media (max-width:520px){
+  .ask__foot{padding:10px 16px calc(14px + var(--sab))}
+  .ask__text{font-size:var(--t-ui);line-height:1.6}
+  .ask__sum{font-size:var(--t-ui)}
+  .ask__send{padding:0 14px}
+}

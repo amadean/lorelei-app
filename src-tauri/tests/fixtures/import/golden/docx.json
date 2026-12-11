@@ -1,0 +1,100 @@
+{
+ "title": "Reading Notes",
+ "author": "Makise Kurisu",
+ "kind": "docx",
+ "source": "",
+ "cover_ext": "jpg",
+ "has_cover": false,
+ "chapters": [
+  {
+   "title": "Reading Notes",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "Reading Notes",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "These notes cover three books I read this winter. They are short on purpose: one idea per section, written the way I would say it out loud.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "The Tell-Tale Heart",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "The Tell-Tale Heart",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "The narrator insists he is sane, then spends the whole story proving the opposite. Poe never lets him name the thing he hears, which is why the ending still works.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "q",
+     "text": "The heart is not guilt. It is the sound of being watched.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "The Black Cat",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "The Black Cat",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "A gentler horror until it is not. The second cat has no name, and that absence does more work than any description could.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  },
+  {
+   "title": "The Masque of the Red Death",
+   "blocks": [
+    {
+     "kind": "h",
+     "text": "The Masque of the Red Death",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Seven rooms, one direction, no exit. The abbey is a clock and the guests are the hands.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    },
+    {
+     "kind": "p",
+     "text": "Read it aloud. The sentences are built for breath.",
+     "skip": false,
+     "role": null,
+     "cue": ""
+    }
+   ]
+  }
+ ]
+}

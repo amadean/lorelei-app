@@ -1,0 +1,18 @@
+/* Up next: the queue page. Core classes carry the look; this only sets the page rhythm. */
+.queue__head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:6px 0 18px}
+.queue__head .h2{margin-bottom:4px}
+.queue__auto{margin:0 0 20px;padding:2px 2px 16px;border-bottom:1px solid var(--line)}
+.queue__auto > span{display:flex;flex-direction:column;gap:2px;font-weight:500}
+.queue__list{list-style:none;margin:0;padding:0}
+.queue__row .slip__meta{margin-top:4px}
+.queue__end{gap:6px}
+.queue__move{min-height:38px;padding:0 12px;border-radius:12px;font-size:var(--t-s);opacity:.75}
+.queue__move:hover,.queue__move:focus-visible{opacity:1}
+.queue__move:disabled{opacity:.28;cursor:default}
+.queue__empty{padding:28px 2px}
+@media (max-width:640px){
+  .queue__head{align-items:flex-start}
+  .queue__end{gap:4px}
+  .queue__move{min-height:40px;padding:0 10px}
+  .queue__row .slip__del{width:38px;min-height:38px}
+}

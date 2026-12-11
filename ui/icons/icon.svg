@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Lorelei</title>
+  <rect width="512" height="512" rx="112" fill="#1D5C4B"/>
+  <g transform="rotate(-5 256 250)">
+    <rect x="138" y="118" width="236" height="264" rx="26" fill="#0F3329" opacity=".35" transform="translate(0 14)"/>
+    <rect x="138" y="112" width="236" height="264" rx="26" fill="#E3EAE6"/>
+    <rect x="176" y="162" width="160" height="16" rx="8" fill="#47605A" opacity=".55"/>
+    <rect x="170" y="206" width="92" height="34" rx="9" fill="#A4CFBD"/>
+    <rect x="176" y="215" width="80" height="16" rx="8" fill="#0F3329"/>
+    <rect x="272" y="215" width="64" height="16" rx="8" fill="#47605A" opacity=".55"/>
+    <rect x="170" y="242" width="92" height="5" rx="2.5" fill="#0F3329"/>
+    <rect x="176" y="268" width="128" height="16" rx="8" fill="#47605A" opacity=".55"/>
+    <rect x="176" y="314" width="104" height="16" rx="8" fill="#47605A" opacity=".35"/>
+  </g>
+  <path d="M118 420c34-26 58-26 92 0s58 26 92 0 58-26 92 0" fill="none" stroke="#E3EAE6" stroke-width="20" stroke-linecap="round"/>
+</svg>

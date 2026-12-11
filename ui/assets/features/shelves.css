@@ -1,0 +1,115 @@
+/* Shelves: the block above the library, its filtered list, and the Listening page.
+   Colours only through the shell's variables so both themes work. */
+
+/* The block spans the library grid instead of falling below it. */
+.view--library:has(#featLibrary .sh){
+  grid-template-areas:"feat feat" "resume shelf" "import shelf";
+  grid-template-rows:auto auto 1fr;
+}
+.view--library:has(#featLibrary .sh) #featLibrary{grid-area:feat;min-width:0}
+.view--library.is-sh-filtering:has(#featLibrary .sh){grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;
+  grid-template-areas:"feat" "shelf"}
+.view--library.is-sh-filtering .resume,
+.view--library.is-sh-filtering .import,
+.view--library.is-sh-filtering #empty,
+.view--library.is-sh-filtering #stack{display:none}
+.view--library.is-sh-filtering .shelf{max-width:860px}
+
+.sh{display:grid;gap:10px;min-width:0}
+.sh__search{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sh__q{flex:1 1 240px;min-width:0}
+.sh__pick{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sh__select{position:relative;display:inline-flex;min-width:0}
+.sh__sel{appearance:none;-webkit-appearance:none;min-height:44px;max-width:100%;padding:0 34px 0 14px;
+  border:0;border-radius:12px;background:var(--raised);color:var(--ink);cursor:pointer;font-size:var(--t-s);
+  box-shadow:inset 0 1px 0 var(--hi),0 1px 1px var(--sd1),0 4px 12px -4px var(--sd2)}
+.sh__select::after{content:"";position:absolute;right:13px;top:50%;margin-top:-2px;pointer-events:none;
+  border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--ink-2)}
+
+.sh__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sh__chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.sh__row .sh__chips{flex:1 1 auto}
+.sh__row > .key{margin-left:auto}
+.sh__chips--cols .sh__manage{margin-left:2px;flex:none}
+.sh-chip{background:var(--raised)}
+.sh-chip .sh-n{margin-left:6px;font-size:var(--t-s);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.sh-chip[aria-pressed=true] .sh-n{color:inherit;opacity:.72}
+[data-theme=dark] .sh-chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.sh-chip--new{color:var(--ink-2)}
+.sh-chip--col span:first-child{overflow:hidden;text-overflow:ellipsis;max-width:180px;white-space:nowrap}
+
+.sh__bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:16px;
+  background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.sh__bar .small{color:var(--ink-2);margin-right:4px}
+.sh__bar b{color:var(--ink)}
+.sh-danger{color:var(--err)}
+
+/* our filtered list reuses the core slip markup, so it sits exactly where the stack was */
+.sh__list{position:relative}
+.sh-empty{padding:26px;border-radius:20px;background:var(--slip);display:flex;flex-direction:column;
+  align-items:flex-start;gap:12px;box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--sd1),0 18px 30px -20px var(--sd1)}
+.sh-tag{white-space:nowrap;font-size:var(--t-s);color:var(--ink-2)}
+
+/* multi-select */
+.sh-slip--pick{grid-template-columns:auto 64px minmax(0,1fr) auto}
+.sh-slip--pick .slip__btn{left:46px}
+.sh-check{width:22px;height:22px;margin:0;justify-self:center;accent-color:var(--accent);position:relative;z-index:2}
+.sh-slip.is-picked{box-shadow:inset 0 0 0 2px var(--accent),0 1px 1px var(--sd1),0 8px 18px -10px var(--sd1)}
+
+.sh-note{margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* sheets */
+.sh__new{display:flex;gap:10px;align-items:stretch}
+.sh__new .well{flex:1;min-width:0;min-height:48px}
+.sh__new .key{min-height:48px}
+.sh-crows{display:flex;flex-direction:column;gap:8px}
+.sh-crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:stretch}
+.sh-crow .well{min-height:44px}
+.sh-crow .key{width:44px;min-height:44px;padding:0}
+
+/* ---------- Listening page ---------- */
+.sh-stats{display:flex;flex-direction:column;gap:4px;max-width:840px;min-width:0}
+.sh-lede{margin:2px 0 0}
+.sh-figures{display:flex;flex-wrap:wrap;gap:26px 56px;margin:26px 0 10px}
+.sh-fig b{display:block;font:500 34px/1.08 var(--f-title);letter-spacing:-.01em}
+.sh-fig span{display:block;margin-top:6px}
+.sh-chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;
+  margin:12px 0 6px;padding-top:6px}
+.sh-col{display:grid;grid-template-rows:auto 150px auto;gap:8px;justify-items:center;min-width:0}
+.sh-val{color:var(--ink-2);white-space:nowrap;font-size:11px;line-height:1.2}
+.sh-track{width:100%;max-width:46px;height:150px;display:flex;align-items:flex-end;justify-content:center;
+  background:none;border-bottom:1px solid var(--line);overflow:visible}
+.sh-track i{display:block;width:100%;max-width:46px;background:var(--accent);border-radius:8px 8px 0 0;
+  transition:height .6s var(--ease)}
+.sh-day{color:var(--ink-2)}
+.sh-col.is-today .sh-day{color:var(--ink);font-weight:600}
+.sh-list{display:flex;flex-direction:column;margin:6px 0 0}
+.sh-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:baseline;
+  padding:12px 0;border-bottom:1px solid var(--line)}
+.sh-list li:last-child{border-bottom:0}
+.sh-list__t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-list__v{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+@media (max-width:860px){
+  .view--library:has(#featLibrary .sh){
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"feat" "resume" "shelf" "import";
+    grid-template-rows:auto auto auto 1fr;
+  }
+  .view--library.is-sh-filtering:has(#featLibrary .sh){grid-template-areas:"feat" "shelf";grid-template-rows:auto 1fr}
+  .sh__q{flex:1 1 100%}
+  .sh__pick{flex:1 1 0;justify-content:space-between}
+  .sh__select{flex:1}
+  .sh__sel{width:100%}
+  .sh-slip--pick{grid-template-columns:auto 52px minmax(0,1fr) auto;gap:10px}
+  .sh-slip--pick .slip__btn{left:38px}
+  .sh-figures{gap:20px 34px}
+  .sh-fig b{font-size:28px}
+  .sh-col{grid-template-rows:auto 120px auto}
+  .sh-track{height:120px}
+  .sh-chart{gap:6px}
+  .sh-val{font-size:10px}
+  .sh-list li{gap:10px}
+  .sh-chip--col span:first-child{max-width:120px}
+}
