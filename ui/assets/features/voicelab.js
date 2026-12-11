@@ -428,12 +428,31 @@ export default function init(host) {
   };
 
   const extFor = (mime) => (mime.includes('webm') ? 'webm' : mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : 'webm');
+
+  // The length of an uploaded take, so the clone route can check it without ffprobe.
+  function clipSeconds(file) {
+    return new Promise((resolve) => {
+      let url = '';
+      try {
+        url = URL.createObjectURL(file);
+        const a = new Audio();
+        const done = (v) => { URL.revokeObjectURL(url); resolve(v); };
+        a.preload = 'metadata';
+        a.addEventListener('loadedmetadata', () => done(Number.isFinite(a.duration) ? a.duration : 0));
+        a.addEventListener('error', () => done(0));
+        a.src = url;
+      } catch {
+        if (url) URL.revokeObjectURL(url);
+        resolve(0);
+      }
+    });
+  }
   const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  function setTake(blob, name, source) {
+  function setTake(blob, name, source, seconds = 0) {
     if (VL.take && VL.take.url) URL.revokeObjectURL(VL.take.url);
     const url = URL.createObjectURL(blob);
-    VL.take = { blob, name, source, url, ext: source === 'file' ? (name.split('.').pop() || 'webm').toLowerCase() : extFor(blob.type || '') };
+    VL.take = { blob, name, source, url, seconds, ext: source === 'file' ? (name.split('.').pop() || 'webm').toLowerCase() : extFor(blob.type || '') };
     const ui = VL.ui;
     if (!ui) return;
     ui.takeName.textContent = `${name} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
@@ -500,7 +519,7 @@ export default function init(host) {
           ui.status.classList.add('import__err');
           return;
         }
-        setTake(blob, `take ${clock(secs)}.${extFor(type)}`, 'rec');
+        setTake(blob, `take ${clock(secs)}.${extFor(type)}`, 'rec', secs);
       });
       VL.rec.t0 = Date.now();
       VL.rec.mr.start(250);
@@ -582,10 +601,13 @@ export default function init(host) {
     fd.append('consent', 'true');
     fd.append('sample', VL.take.blob, VL.take.name.replace(/[^\w.\-]+/g, '-'));
     if (VL.take.source === 'rec') fd.append('transcript', READ);
+    // The app has no ffmpeg: mp3/wav headers are checked on the server, other containers
+    // trust this timer (the recorder stops itself at 30 s; an upload reports its own length).
+    if (VL.take.seconds) fd.append('seconds', String(VL.take.seconds));
 
     try {
       const r = await api.post('/api/voicelab/clone', fd);
-      ui.progText.textContent = `Cloning from ${r.seconds} s of audio`;
+      ui.progText.textContent = r.seconds ? `Cloning from ${r.seconds} s of audio` : 'Cloning from your sample';
       let job = null;
       for (let i = 0; i < 240; i++) {
         await sleep(1200);
@@ -669,9 +691,10 @@ export default function init(host) {
     ui.file = h('input', { type: 'file', accept: 'audio/*,.webm,.ogg,.m4a,.mp3,.wav', hidden: true, id: 'vlFile' });
     ui.fileBtn = h('button', { class: 'key', type: 'button' }, icon('file'), h('span', { text: 'Upload a recording' }));
     ui.fileBtn.addEventListener('click', () => ui.file.click());
-    ui.file.addEventListener('change', () => {
+    ui.file.addEventListener('change', async () => {
       const f = ui.file.files && ui.file.files[0];
-      if (f) setTake(f, f.name, 'file');
+      if (!f) return;
+      setTake(f, f.name, 'file', await clipSeconds(f));
     });
     ui.title = h('input', { class: 'well', type: 'text', id: 'vlTitle', placeholder: 'Name this voice', maxlength: '60', 'aria-label': 'Voice name' });
     ui.consent = h('input', { class: 'switch', type: 'checkbox', id: 'vlConsent' });

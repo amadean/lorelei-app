@@ -163,7 +163,7 @@ async function startConvo() {
   const paint = painter($('#convoBar'), $('#convoDetail'));
   paint({ status: 'queued', progress: 0 });
   try {
-    const { job } = await api.post(`/api/docs/${enc(C.doc)}/podcast`, { minutes, hosts: C.hosts });
+    const { job } = await api.post(`/api/podcast/${enc(C.doc)}`, { minutes, hosts: C.hosts });
     C.job = job;
     const j = await pollJob(job, paint);
     C.job = null;

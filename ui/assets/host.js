@@ -135,6 +135,7 @@ export async function loadFeatures() {
       toast(`The ${f.name} feature failed to load.`);
     }
   }
+  host.loadedFeatures = loaded;
   emit('features', { loaded });
   return loaded;
 }

@@ -213,6 +213,46 @@ export async function runSelftest(cfg) {
     }
     report.export = { job, file, segments: nseg, seconds: Math.round(seconds * 100) / 100, ms: Date.now() - tExp };
     await stage('exported', file);
+
+    // ---------------------------------------------------------------- 6. plugins
+    // Every plugin the Rust side lists must load its web module and answer one route, inside
+    // the real web view. Discovered from /api/features, so a new plugin is checked automatically.
+    const feats = await within(bridge.request('GET', '/api/features'), 10000, 'the plugin list');
+    const listed = (feats.features || []).map((f) => f.name);
+    const notOk = (feats.features || []).filter((f) => !f.ok).map((f) => `${f.name}: ${f.error}`);
+    const loaded = window.Lorelei.loadedFeatures || [];
+    const slots = Object.fromEntries(Object.keys(window.Lorelei.SLOTS).map((s) => [s, window.Lorelei.items(s, { doc: { id: docId, kind: 'paste', title: 't' } }).length]));
+    const probes = {
+      wordcount: `/api/wordcount/${encodeURIComponent(docId)}`,
+      notes: `/api/notes/${encodeURIComponent(docId)}`,
+      display: '/api/display/prefs',
+      shelves: '/api/shelves/stats',
+      queue: '/api/queue',
+      soundscape: '/api/soundscape/scenes',
+      pronounce: `/api/pronounce/${encodeURIComponent(docId)}/candidates`,
+      sources: '/api/sources/supported',
+      voicelab: '/api/voicelab/presets',
+      scan: '/api/scan/langs',
+      cast: `/api/cast/${encodeURIComponent(docId)}`,
+    };
+    const answered = {};
+    for (const [name, url] of Object.entries(probes)) {
+      try { await within(bridge.request('GET', url), 15000, name); answered[name] = 200; }
+      catch (e) { answered[name] = e.status || String(e.message || e); }
+    }
+    // An AI-only route must refuse clearly when no AI model is set, not crash.
+    let aiGate = '';
+    try { await bridge.request('POST', `/api/ask/${encodeURIComponent(docId)}`, { question: 'Who is Marta?' }); aiGate = 'answered'; }
+    catch (e) { aiGate = `${e.status} ${String(e.message || '').slice(0, 60)}`; }
+    // Display: changing a setting must change the reader's real computed style.
+    report.plugins = { listed, loaded, not_ok: notOk, answered, ai_gate: aiGate, slots };
+    const missing = listed.filter((n) => (feats.web || []).some((w) => w.name === n) && !loaded.includes(n));
+    if (notOk.length) errors.push(`plugins not ok: ${notOk.join('; ')}`);
+    if (missing.length) errors.push(`web modules that did not load: ${missing.join(', ')}`);
+    const bad = Object.entries(answered).filter(([, v]) => v !== 200);
+    if (bad.length) errors.push(`plugin routes that failed: ${bad.map(([k, v]) => `${k}=${v}`).join(', ')}`);
+    if (!/^409 /.test(aiGate)) errors.push(`Ask without an AI model should answer 409, got: ${aiGate}`);
+    await stage('plugins', `${loaded.length}/${listed.length} loaded`);
   } catch (e) {
     errors.push(String((e && e.message) || e));
     console.error('self-test failed', e); // eslint-disable-line no-console

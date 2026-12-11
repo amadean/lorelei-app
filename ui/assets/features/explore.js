@@ -50,7 +50,9 @@ export default function init(host) {
 
 function coverSrc(src) {
   if (!src) return '';
-  return src.startsWith('/') ? src : `${API}/cover?u=${encodeURIComponent(src)}`;
+  // The app's web view loads the catalogues' own https covers (CSP img-src lists them);
+  // nothing needs proxying through /api/explore/cover here.
+  return src;
 }
 
 function coverImg(item, cls = 'xp-cover') {
@@ -337,7 +339,8 @@ async function renderListen(box, params) {
   function load(i, seconds = 0, autoplay = false, record = false) {
     state.idx = Math.max(0, Math.min(d.sections.length - 1, i));
     const sec = d.sections[state.idx];
-    audio.src = `${API}/audiobook/${enc(id)}/${state.idx}/audio?proxy=1`;
+    // The app's web view plays remote https audio; CSP media-src allows archive.org.
+    audio.src = sec.url;
     now.textContent = sec.title;
     paintRows();
     const set = () => { try { audio.currentTime = Math.max(0, seconds || 0); } catch { /* not ready yet */ } };

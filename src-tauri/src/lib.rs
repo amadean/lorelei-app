@@ -16,6 +16,7 @@ pub mod import;
 pub mod jobs;
 pub mod lang;
 pub mod media;
+pub mod plugins;
 pub mod segment;
 pub mod speech;
 pub mod store;
@@ -68,7 +69,8 @@ pub fn run() {
             // also what `assetProtocol.scope` in tauri.conf.json covers.
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            app.manage(commands::AppState::new(dir)?);
+            // Arc-shared so plugin jobs can outlive the request that started them.
+            app.manage(commands::AppState::new(dir)?.into_shared());
             Ok(())
         })
         .run(tauri::generate_context!())

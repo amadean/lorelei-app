@@ -37,6 +37,15 @@ fn content_type(name: &str) -> &'static str {
     }
 }
 
+/// A feature plugin's folder name: lower-case letters, digits, `_` and `-`, at most 32 chars.
+pub fn safe_feature(name: &str) -> Option<&str> {
+    let ok = !name.is_empty()
+        && name.len() <= 32
+        && name.as_bytes()[0].is_ascii_lowercase()
+        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+    ok.then_some(name)
+}
+
 /// Reject anything that is not a plain file name in the folder we meant to serve.
 fn safe_name(name: &str) -> Option<&str> {
     if name.is_empty() || name.len() > 128 {
@@ -113,10 +122,19 @@ fn serve(mut stream: TcpStream, dir: &Path, prefix: &str) -> std::io::Result<()>
     let Some(rest) = path_part.strip_prefix(prefix) else {
         return respond(&mut stream, 404, "text/plain", b"not found", None);
     };
-    let Some(name) = safe_name(rest) else {
+    // `<name>` is the book audio in `dir`; `f/<feature>/<name>` is a feature plugin's own
+    // audio in `<data>/features/<feature>/` (dir's parent is the data dir).
+    let (folder, raw_name) = match rest.strip_prefix("f/").and_then(|r| r.split_once('/')) {
+        Some((feature, name)) => match (safe_feature(feature), dir.parent()) {
+            (Some(feature), Some(data)) => (data.join("features").join(feature), name),
+            _ => return respond(&mut stream, 404, "text/plain", b"not found", None),
+        },
+        None => (dir.to_path_buf(), rest),
+    };
+    let Some(name) = safe_name(raw_name) else {
         return respond(&mut stream, 404, "text/plain", b"not found", None);
     };
-    let path = dir.join(name);
+    let path = folder.join(name);
     let Ok(mut file) = File::open(&path) else {
         return respond(&mut stream, 404, "text/plain", b"not found", None);
     };
@@ -212,6 +230,33 @@ mod tests {
         assert_eq!(status, 404);
         let (status, _) = get(&server.base, "/missing.mp3", None);
         assert_eq!(status, 404);
+    }
+
+    #[test]
+    fn feature_files_are_served_from_their_own_folder_only() {
+        // data/audio is the served folder; data/features/<name>/ holds plugin files.
+        let data = tempfile::TempDir::new().unwrap();
+        let audio = data.path().join("audio");
+        std::fs::create_dir(&audio).unwrap();
+        std::fs::create_dir_all(data.path().join("features/ask")).unwrap();
+        std::fs::write(data.path().join("features/ask/answer.mp3"), b"spoken").unwrap();
+        std::fs::write(data.path().join("secrets.json"), b"SECRET-KEY").unwrap();
+        std::fs::write(data.path().join("lorelei.db"), b"SECRET-DB").unwrap();
+        let server = MediaServer::start(audio).unwrap();
+
+        let (status, body) = get(&server.base, "/f/ask/answer.mp3", None);
+        assert_eq!((status, body.as_slice()), (200, b"spoken".as_slice()));
+        let attempts = [
+            "/f/../secrets.json", "/f/ask/../../secrets.json", "/f/ask/..%2f..%2fsecrets.json", "/f/..%2f/lorelei.db",
+            "/f/ASK/answer.mp3", "/f/a.b/answer.mp3", "/f//answer.mp3", "/f/ask", "/f/ask/", "/f/ask/.hidden",
+            "/f/x/../../lorelei.db", "/f/features/ask/answer.mp3", "/f/ask/sub/answer.mp3",
+        ];
+        for path in attempts {
+            let (status, body) = get(&server.base, path, None);
+            assert_ne!(status, 200, "{path} answered 200");
+            let text = String::from_utf8_lossy(&body);
+            assert!(!text.contains("SECRET"), "{path} leaked a file outside the feature folder");
+        }
     }
 
     #[test]

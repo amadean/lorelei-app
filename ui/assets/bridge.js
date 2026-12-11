@@ -50,12 +50,18 @@ function convertFileSrc(path) {
 }
 
 const FILE_PREFIXES = [['/audio/', 'audio'], ['/covers/', 'covers'], ['/exports/', 'exports']];
+// Feature plugins return their own files as `/files/<feature>/<name>` (audio previews,
+// spoken answers, quote cards...). They live in <data>/features/<feature>/.
+const FEATURE_FILE = /^\/files\/([a-z][a-z0-9_-]{0,31})\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/;
+const AUDIO_EXT = /\.(mp3|m4a|ogg|opus|wav|webm)$/i;
 
 function fileFor(url) {
   if (!bridge.dataDir) return null;
   for (const [prefix, dir] of FILE_PREFIXES) {
     if (url.startsWith(prefix)) return `${bridge.dataDir}/${dir}/${url.slice(prefix.length)}`;
   }
+  const m = FEATURE_FILE.exec(url);
+  if (m && !m[2].includes('..')) return `${bridge.dataDir}/features/${m[1]}/${m[2]}`;
   return null;
 }
 
@@ -65,6 +71,10 @@ function fixString(value) {
   // deadlocks on a custom scheme, and GStreamer speaks HTTP natively.
   if (bridge.mediaBase && value.startsWith('/audio/')) {
     return `${bridge.mediaBase}/${encodeURIComponent(value.slice('/audio/'.length))}`;
+  }
+  if (bridge.mediaBase && AUDIO_EXT.test(value)) {
+    const m = FEATURE_FILE.exec(value);
+    if (m) return `${bridge.mediaBase}/f/${m[1]}/${encodeURIComponent(m[2])}`;
   }
   const file = fileFor(value);
   return file ? convertFileSrc(file) : value;

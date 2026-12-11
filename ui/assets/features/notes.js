@@ -425,6 +425,31 @@ export default function init(host) {
     return h('div', { class: 'nt-empty' }, h('p', { class: 'h3', text }), sub ? h('p', { class: 'small muted', text: sub }) : null);
   }
 
+  // The app answers the export routes with {url, filename} (the Markdown lives in the plugin's
+  // own folder) instead of an attachment; read it through the bridge and hand the bytes to the
+  // browser. Detached anchors are used so the bridge's export-link handler leaves them alone.
+  async function saveMarkdown(path, fallbackName) {
+    try {
+      const r = await host.api.get(path);
+      const res = await fetch(r.url);
+      if (!res.ok) throw new Error('The export could not be read.');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = r.filename || fallbackName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch (e) {
+      toast(e.message || 'The export could not be saved.');
+    }
+  }
+
+  function markdownButton(path, fallbackName, cls = 'nt-link small') {
+    const b = h('button', { class: cls, type: 'button' }, icon('download'), 'Markdown');
+    b.addEventListener('click', () => saveMarkdown(path, fallbackName));
+    return b;
+  }
+
   function jumpTo(it) {
     const R = readerR();
     if (!R) return;
@@ -455,7 +480,7 @@ export default function init(host) {
     }
     const head = h('div', { class: 'nt-group__h' },
       h('span', { class: 'small muted', text: `${list.length} highlight${list.length === 1 ? '' : 's'}` }),
-      h('a', { class: 'nt-link small', href: `/api/notes/${enc(doc.id)}/export.md`, download: '' }, icon('download'), 'Markdown'));
+      markdownButton(`/api/notes/${enc(doc.id)}/export.md`, 'highlights.md'));
     box.replaceChildren(head, h('div', { class: 'nt-list' }, ...list.map((it) => noteRow(it, {
       onJump: (x) => { const d = box.closest('dialog'); if (d) d.close(); seekPara(x.para); },
       onDelete: (x) => remove(x.id),
@@ -532,7 +557,7 @@ export default function init(host) {
     const count = h('p', { class: 'small muted nt-count' });
     const head = h('div', { class: 'nt-head' },
       h('div', {}, h('h2', { class: 'h2', text: 'Notes' }), h('p', { class: 'small muted', text: 'Highlights and notes from every document in your library.' })),
-      all.length ? h('a', { class: 'key chip', href: '/api/notes/export.md', download: '' }, icon('download'), 'Markdown') : null);
+      all.length ? markdownButton('/api/notes/export.md', 'lorelei-notebook.md', 'key chip') : null);
     box.replaceChildren(head, h('div', { class: 'nt-search' }, h('div', { class: 'well nt-well' }, icon('search'), search)), count, listBox);
 
     function draw() {
@@ -557,7 +582,7 @@ export default function init(host) {
           h('div', {},
             h('h3', { class: 'h3', text: grp.title }),
             h('p', { class: 'small muted', text: [grp.author, `${hits.length} highlight${hits.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') })),
-          h('a', { class: 'nt-link small', href: `/api/notes/${enc(grp.doc)}/export.md`, download: '' }, icon('download'), 'Markdown')),
+          markdownButton(`/api/notes/${enc(grp.doc)}/export.md`, 'highlights.md')),
         h('div', { class: 'nt-list' }, ...hits.map((it) => noteRow(it, {
           onJump: (x) => jumpTo(x),
           onDelete: async (x) => {

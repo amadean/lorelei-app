@@ -21,13 +21,15 @@ Your device may warn you the first time, because Lorelei isn't paid into the app
 
 ## What it does
 
-- Reads EPUB books, PDFs, Word files, text and web articles. You can also paste text.
+- Reads EPUB books, PDFs, Word files, text and web articles, and printed pages you photograph. You can also paste text.
 - Highlights each word as it's spoken. Tap any word to jump there.
 - Lets you pick from hundreds of natural voices, at any speed from 0.25× to 4×.
 - Keeps reading with the screen off. Next and back on the lock screen move by paragraph.
 - Includes a sleep timer, bookmarks, and resumes where you stopped.
 - Works offline once a book has been listened to, and can save any book as an MP3.
-- Has thousands of free classic books from Project Gutenberg, one tap away.
+- Has thousands of free classic books from Project Gutenberg and Standard Ebooks, plus LibriVox audiobooks read by people.
+- Highlights and notes, collections, listening stats, an Up next queue, pronunciation fixes and soundscapes.
+- With an optional AI key: Ask the book, Character Voices, listening in another language, and two-host conversations.
 
 Your books, progress and code stay on your device. Lorelei only uses Fish Audio's free voices, so it never costs you anything.
 

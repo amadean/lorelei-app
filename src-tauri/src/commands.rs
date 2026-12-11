@@ -186,6 +186,8 @@ pub struct AppState {
     pub media_base: Option<String>,
     /// the most-used voice per language, for documents that do not speak English
     lang_voice: Mutex<HashMap<String, (f64, String)>>,
+    /// A shared handle to this state for plugins (their jobs outlive one request).
+    me: std::sync::OnceLock<std::sync::Weak<AppState>>,
 }
 
 impl AppState {
@@ -216,7 +218,32 @@ impl AppState {
             platform: std::env::consts::OS,
             media_base,
             lang_voice: Mutex::new(HashMap::new()),
+            me: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Wrap the state for Tauri and give plugins a handle to it; runs the plugins' schemas.
+    pub fn into_shared(self) -> Arc<AppState> {
+        let arc = Arc::new(self);
+        let _ = arc.me.set(Arc::downgrade(&arc));
+        crate::plugins::setup(&crate::plugins::kit::Kit::new(arc.clone()));
+        arc
+    }
+
+    pub fn me(&self) -> Option<Arc<AppState>> {
+        self.me.get().and_then(|w| w.upgrade())
+    }
+
+    pub fn ai_key(&self) -> Option<String> {
+        self.secrets.get(AI_KEY).filter(|k| !k.trim().is_empty())
+    }
+
+    pub fn fish_key(&self) -> Option<String> {
+        self.secrets.get(FISH_KEY).filter(|k| !k.trim().is_empty())
+    }
+
+    pub fn default_voice_pub(&self) -> String {
+        self.default_voice()
     }
 
     pub fn core(&self) -> Arc<Core> {
@@ -294,7 +321,7 @@ fn err(status: u16, message: impl Into<String>) -> ApiResponse {
 /// The single command the bridge calls: `invoke('api', {method, path, query, body, files})`.
 #[tauri::command]
 pub async fn api(
-    state: tauri::State<'_, AppState>,
+    state: tauri::State<'_, Arc<AppState>>,
     method: String,
     path: String,
     query: Option<String>,
@@ -333,7 +360,7 @@ async fn route(state: &AppState, method: &str, path: &str, query: &str, body: Va
             Err(e) => err(500, format!("Could not read the library ({e}).")),
         },
         ["api", "import"] => import_doc(state, &body, files).await,
-        ["api", "features"] => json_ok(json!({ "features": [], "web": [] })),
+        ["api", "features"] => json_ok(crate::plugins::features()),
         ["api", "discover"] => discover(&qs("q"), qn("page", 1).max(1) as u32).await,
         ["api", "discover", "add"] => discover_add(state, &body).await,
         ["api", "voices"] => voices(state, &qs("q"), &qs("lang"), &qs("mine"), qn("page", 1).max(1) as u32).await,
@@ -370,7 +397,35 @@ async fn route(state: &AppState, method: &str, path: &str, query: &str, body: Va
             let _ = id;
             err(501, "The app keeps the audio on this device already; offline copies are for the web version.")
         }
+        ["api", name, rest @ ..] => plugin_route(state, method, name, rest, &q, &body, files).await,
         _ => err(404, "Not found."),
+    }
+}
+
+/// `/api/<plugin>/...`: hand the request to that plugin (see `crate::plugins`).
+async fn plugin_route(
+    state: &AppState,
+    method: &str,
+    name: &str,
+    rest: &[&str],
+    q: &HashMap<String, String>,
+    body: &Value,
+    files: Vec<FilePart>,
+) -> ApiResponse {
+    let Some(arc) = state.me() else { return err(500, "The app is still starting. Try again.") };
+    let mut decoded = Vec::with_capacity(files.len());
+    for f in files {
+        match base64::engine::general_purpose::STANDARD.decode(f.data.as_bytes()) {
+            Ok(d) if d.len() <= MAX_UPLOAD => decoded.push((f.name, d)),
+            Ok(_) => return err(413, "That file is larger than 80 MB."),
+            Err(_) => return err(400, "That file did not arrive whole. Try again."),
+        }
+    }
+    let kit = crate::plugins::kit::Kit::new(arc);
+    let req = crate::plugins::kit::Request { method, parts: rest.to_vec(), query: q, body, files: decoded };
+    match crate::plugins::route(&kit, name, req).await {
+        Some(reply) => ApiResponse { status: reply.status, json: reply.json },
+        None => err(404, "Not found."),
     }
 }
 
@@ -577,6 +632,43 @@ async fn import_doc(state: &AppState, body: &Value, files: Vec<FilePart>) -> Api
 }
 
 // ---------------------------------------------------------------- documents
+
+/// For plugins: store an imported document exactly like `/api/import` does.
+pub fn store_doc_pub(state: &AppState, doc: &import::Doc, extra: Option<Value>) -> Result<Value, (u16, String)> {
+    store_doc(state, doc, extra)
+}
+
+/// For plugins: one book segment's audio entry (synthesized and cached if needed), in the
+/// document's voice (or `voice`) and with its cast/podcast speakers.
+pub async fn segment_entry_pub(state: &AppState, doc_id: &str, i: usize, voice: &str) -> Result<Value, String> {
+    let (meta, body) = doc_or_404(state, doc_id).map_err(|_| "No such document.".to_string())?;
+    if i >= body.segments.len() {
+        return Err("No such part of that document.".into());
+    }
+    let v = voice_for_doc(state, &meta, &body, voice).await;
+    let speakers = speakers_for(state, &meta);
+    let entry = state.core().engine.segment_audio(&body, i, &v, speakers.as_deref()).await.map_err(|e| e.message)?;
+    serde_json::to_value(&entry).map_err(|e| e.to_string())
+}
+
+/// Voices indexed by segment `role` for documents with a cast (podcasts, Character Voices).
+/// The Rust twin of `kit.speakers_for` in the reference.
+pub fn speakers_for(state: &AppState, meta: &Value) -> Option<Vec<String>> {
+    let extra = meta.get("extra").cloned().unwrap_or(Value::Null);
+    let list = |v: Option<&Value>| -> Option<Vec<String>> {
+        let arr = v?.as_array()?;
+        let out: Vec<String> = arr.iter().filter_map(|x| x.as_str().map(str::to_string)).filter(|s| valid_voice(s)).collect();
+        (!out.is_empty()).then_some(out)
+    };
+    if meta.get("kind").and_then(|k| k.as_str()) == Some("podcast") {
+        return list(extra.get("hosts")).filter(|h| h.len() >= 2).or_else(|| list(state.settings().get("podcast_voices")));
+    }
+    let cast = extra.get("cast")?;
+    if cast.get("enabled").and_then(|e| e.as_bool()) == Some(true) {
+        return list(cast.get("voices"));
+    }
+    None
+}
 
 fn doc_or_404(state: &AppState, doc_id: &str) -> Result<(Value, segment::Body), ApiResponse> {
     let meta = state.store.doc_row(doc_id).ok().flatten();
@@ -882,7 +974,7 @@ impl KeyResult {
 /// Validate a Fish key with one tiny free request, and store it only if it works.
 /// The key is never echoed back and never logged.
 #[tauri::command]
-pub async fn set_fish_key(state: tauri::State<'_, AppState>, key: String) -> Result<KeyResult, String> {
+pub async fn set_fish_key(state: tauri::State<'_, Arc<AppState>>, key: String) -> Result<KeyResult, String> {
     let key = key.trim().to_string();
     if key.len() < 8 {
         return Ok(KeyResult::bad("empty", "Paste the key from your Fish Audio account."));
@@ -902,12 +994,12 @@ pub async fn set_fish_key(state: tauri::State<'_, AppState>, key: String) -> Res
 }
 
 #[tauri::command]
-pub fn has_fish_key(state: tauri::State<'_, AppState>) -> bool {
+pub fn has_fish_key(state: tauri::State<'_, Arc<AppState>>) -> bool {
     state.has_fish_key()
 }
 
 #[tauri::command]
-pub fn clear_fish_key(state: tauri::State<'_, AppState>) -> Value {
+pub fn clear_fish_key(state: tauri::State<'_, Arc<AppState>>) -> Value {
     state.secrets.clear(FISH_KEY);
     state.rebuild_core();
     json!({ "ok": true })
@@ -921,7 +1013,7 @@ pub struct AiInfo {
 }
 
 #[tauri::command]
-pub fn get_ai_config(state: tauri::State<'_, AppState>) -> AiInfo {
+pub fn get_ai_config(state: tauri::State<'_, Arc<AppState>>) -> AiInfo {
     let cfg = state.ai_config();
     AiInfo {
         base_url: cfg.base_url,
@@ -952,7 +1044,7 @@ async fn check_ai(http: &reqwest::Client, base_url: &str, key: &str) -> Result<(
 }
 
 #[tauri::command]
-pub async fn set_ai_key(state: tauri::State<'_, AppState>, base_url: String, key: String, model: String) -> Result<KeyResult, String> {
+pub async fn set_ai_key(state: tauri::State<'_, Arc<AppState>>, base_url: String, key: String, model: String) -> Result<KeyResult, String> {
     let key = key.trim().to_string();
     let cfg = AiConfig { base_url: base_url.trim().to_string(), model: model.trim().to_string() };
     if key.is_empty() {
@@ -970,7 +1062,7 @@ pub async fn set_ai_key(state: tauri::State<'_, AppState>, base_url: String, key
 }
 
 #[tauri::command]
-pub async fn test_ai_key(state: tauri::State<'_, AppState>, base_url: String, key: String, model: String) -> Result<KeyResult, String> {
+pub async fn test_ai_key(state: tauri::State<'_, Arc<AppState>>, base_url: String, key: String, model: String) -> Result<KeyResult, String> {
     let _ = model;
     let key = if key.trim().is_empty() {
         state.secrets.get(AI_KEY).unwrap_or_default()
@@ -985,7 +1077,7 @@ pub async fn test_ai_key(state: tauri::State<'_, AppState>, base_url: String, ke
 }
 
 #[tauri::command]
-pub fn clear_ai_key(state: tauri::State<'_, AppState>) -> Value {
+pub fn clear_ai_key(state: tauri::State<'_, Arc<AppState>>) -> Value {
     state.secrets.clear(AI_KEY);
     let cfg = AiConfig::default();
     let _ = state.save_ai(&cfg);
@@ -1006,7 +1098,7 @@ pub struct AppInfo {
 }
 
 #[tauri::command]
-pub fn app_info(state: tauri::State<'_, AppState>) -> AppInfo {
+pub fn app_info(state: tauri::State<'_, Arc<AppState>>) -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION").to_string(),
         data_dir: state.data_dir.to_string_lossy().to_string(),
@@ -1032,7 +1124,7 @@ pub fn open_external(url: String) -> Result<(), String> {
 
 /// Open an exported MP3 (or reveal it) with the system's own handler.
 #[tauri::command]
-pub fn open_export(state: tauri::State<'_, AppState>, path: String) -> Result<(), String> {
+pub fn open_export(state: tauri::State<'_, Arc<AppState>>, path: String) -> Result<(), String> {
     let exports = state.store.exports_dir();
     let candidate = PathBuf::from(&path);
     let canonical = candidate.canonicalize().map_err(|_| "That file is not there any more.".to_string())?;
@@ -1085,7 +1177,7 @@ pub fn selftest_config() -> SelftestConfig {
 
 #[cfg(debug_assertions)]
 #[tauri::command]
-pub fn selftest_stage(state: tauri::State<'_, AppState>, stage: String, note: String) -> Result<String, String> {
+pub fn selftest_stage(state: tauri::State<'_, Arc<AppState>>, stage: String, note: String) -> Result<String, String> {
     if !selftest_enabled() {
         return Err("self-test is off".into());
     }
@@ -1097,7 +1189,7 @@ pub fn selftest_stage(state: tauri::State<'_, AppState>, stage: String, note: St
 
 #[cfg(debug_assertions)]
 #[tauri::command]
-pub fn selftest_report(state: tauri::State<'_, AppState>, report: Value) -> Result<String, String> {
+pub fn selftest_report(state: tauri::State<'_, Arc<AppState>>, report: Value) -> Result<String, String> {
     if !selftest_enabled() {
         return Err("self-test is off".into());
     }

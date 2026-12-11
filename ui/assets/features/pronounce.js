@@ -95,7 +95,7 @@ export default function init(host) {
       bAll.setAttribute('aria-selected', String(v === 'all'));
       bBook.setAttribute('aria-selected', String(v === 'book'));
       note.textContent = v === 'all' ? 'Used in every book. This passage is voiced again now.'
-        : 'Kept with this book. Shared playback does not read it yet.';
+        : 'Kept with this book. Only this book is voiced with it.';
     }
     bAll.addEventListener('click', () => pick('all'));
     bBook.addEventListener('click', () => pick('book'));
@@ -133,6 +133,7 @@ export default function init(host) {
         } else {
           await api.put(`/api/pronounce/${enc(opts.doc.id)}/book`, { word, say });
           toast(`"${word}" is saved for this book`);
+          revoice({ ...opts, word });
         }
         sheet.el.close();
       } catch (e) {

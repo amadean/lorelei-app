@@ -10,7 +10,7 @@ export default function init(host) {
   const LANG_NAME = { en: 'English', es: 'Spanish', fr: 'French', de: 'German', ja: 'Japanese', ko: 'Korean',
     zh: 'Chinese', ar: 'Arabic', it: 'Italian', pt: 'Portuguese', ru: 'Russian', hi: 'Hindi' };
 
-  const T = { doc: '', prompt: '', items: [], hints: {}, seen: 0, state: 'idle', playId: '' };
+  const T = { doc: '', prompt: '', items: [], hints: {}, seen: 0, state: 'idle', playId: '', keywords: false };
   let sheet = null, audio = null, seq = 0, box = {};
 
   // ---------------------------------------------------------------- prompt chips
@@ -146,6 +146,7 @@ export default function init(host) {
       T.items = d.items || [];
       T.hints = d.hints || {};
       T.seen = d.seen || 0;
+      T.keywords = d.hints_from === 'keywords';
       paintResults();
       setState(T.items.length ? 'results' : 'empty');
       const n = d.nudged || {};
@@ -207,7 +208,9 @@ export default function init(host) {
     const summary = h('p', { class: 'vd__summary small muted' },
       h('span', { text: `${T.items.length} ${T.items.length === 1 ? 'voice' : 'voices'}, closest first` }),
       T.seen > T.items.length ? h('span', { class: 'vd__dots', text: `from ${T.seen} looked at` }) : null,
-      describeHints() ? h('span', { class: 'vd__dots', text: describeHints() }) : null);
+      describeHints() ? h('span', { class: 'vd__dots', text: describeHints() }) : null,
+      // The server matched on the prompt's own words when no AI model is set; say so.
+      T.keywords ? h('span', { class: 'vd__dots', text: 'matched by keywords — add an AI model in Settings for a finer read' }) : null);
     box.list.replaceChildren(...(T.items.length
       ? [h('li', { class: 'vd__head' }, summary), ...T.items.map((v, k) => row(v, k, cur))]
       : []));
@@ -229,6 +232,7 @@ export default function init(host) {
       T.items = d.items || [];
       T.hints = d.hints || {};
       T.seen = d.seen || 0;
+      T.keywords = d.hints_from === 'keywords';
       if (d.prompt) { T.prompt = d.prompt; box.prompt.value = d.prompt; paintChips(); }
       paintResults();
       setState(T.items.length ? 'results' : 'empty');
@@ -275,7 +279,7 @@ export default function init(host) {
     if (!sheet) buildSheet();
     T.doc = doc ? doc.id : '';
     box.prompt.value = T.prompt;
-    T.items = []; T.hints = {}; T.playId = '';
+    T.items = []; T.hints = {}; T.playId = ''; T.keywords = false;
     paintResults();
     setState('idle');
     sheet.head.textContent = doc ? 'Design a narrator for this document' : 'Design a narrator';

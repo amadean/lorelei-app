@@ -180,21 +180,14 @@ export default function init(host) {
 
   go.addEventListener('click', create);
 
-  // ---------- languages ----------
+  // ---------- languages / first-run download ----------
   async function loadLangs() {
     if (S.langs) return;
-    try {
-      const d = await api.get('/api/scan/langs');
-      S.langs = d || {};
-    } catch { S.langs = {}; return; }
-    const langs = S.langs.langs || [];
-    if (!langs.length) {
-      note.textContent = 'No text recognition language is installed on the server.';
-      note.hidden = false;
-    } else if (langs.length === 1 && langs[0] === 'eng') {
-      note.textContent = 'Text is recognised in English only; other languages are not installed on this server.';
-      note.hidden = false;
-    }
+    try { S.langs = (await api.get('/api/scan/langs')) || {}; } catch { S.langs = {}; }
+    // The models are not bundled: explain the one-time download in the sheet.
+    const mb = Number(S.langs.download_mb) || 12;
+    note.textContent = `Text is recognised in English. The first scan downloads about ${mb} MB of text-recognition models once; after that, scanning works offline.`;
+    note.hidden = false;
   }
 
   function open() {

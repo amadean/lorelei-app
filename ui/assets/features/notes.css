@@ -143,6 +143,8 @@
   white-space: nowrap;
 }
 .nt-link .ico { width: 15px; height: 15px; }
+/* The Markdown export is a button now (the app fetches the file URL first). */
+button.nt-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .nt-link:hover { color: var(--accent); text-decoration-color: currentColor; }
 .nt-row {
   display: grid;

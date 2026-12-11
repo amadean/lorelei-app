@@ -1,0 +1,406 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet href="https://standardebooks.org/feeds/atom/style" type="text/xsl"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+	<script xmlns="http://www.w3.org/1999/xhtml" src="https://standardebooks.org/scripts/xslt-polyfill.min.js"/>
+	<id>https://standardebooks.org/feeds/atom/new-releases</id>
+	<link href="https://standardebooks.org/feeds/atom/new-releases" rel="self" type="application/atom+xml"/>
+	<title>Standard Ebooks - Newest Ebooks</title>
+	<subtitle>The 15 latest Standard Ebooks, most-recently-released first.</subtitle>
+	<icon>https://standardebooks.org/images/logo.png</icon>
+	<updated>2026-12-09T15:27:33Z</updated>
+	<author>
+		<name>Standard Ebooks</name>
+		<uri>https://standardebooks.org</uri>
+	</author>
+	<link href="https://standardebooks.org/opensearch" rel="search" title="Standard Ebooks" type="application/opensearchdescription+xml"/>
+	<entry>
+		<id>https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young</id>
+		<title>When We Were Very Young</title>
+		<author>
+			<name>A. A. Milne</name>
+			<uri>https://standardebooks.org/ebooks/a-a-milne</uri>
+		</author>
+		<published>2026-12-05T22:32:22Z</published>
+		<updated>2026-12-05T22:32:24Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A collection of children’s poems dedicated to and prominently featuring the author’s son.</summary>
+		<content type="html">&lt;p&gt;This collection of children’s poems by &lt;a href="https://standardebooks.org/ebooks/a-a-milne"&gt;A. A. Milne&lt;/a&gt;, published in 1924, is both dedicated to and inspired by his only child, Christopher Robin. Christopher Robin is often the main subject (or even the narrator) of poems depicting the life of a very young boy. Other topics include observations of nature and tales of personified animals. Of the forty-four poems, the most historically significant is “Teddy Bear,” which is the first work to feature Winnie-the-Pooh, Christopher Robin’s toy, originally named Mr. Edward Bear. For this reason, &lt;i&gt;When We Were Very Young&lt;/i&gt; is considered the first entry in the &lt;i&gt;&lt;a href="https://standardebooks.org/collections/winnie-the-pooh"&gt;Winnie-the-Pooh series&lt;/a&gt;&lt;/i&gt;.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Children's poetry, English"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Children’s"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Poetry"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/downloads/a-a-milne_when-we-were-very-young.epub?source=feed" length="322111" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/downloads/a-a-milne_when-we-were-very-young_advanced.epub?source=feed" length="510132" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/downloads/a-a-milne_when-we-were-very-young.kepub.epub?source=feed" length="251669" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/downloads/a-a-milne_when-we-were-very-young.azw3?source=feed" length="314203" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/a-a-milne/when-we-were-very-young/text/single-page" length="170951" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/ann-radcliffe/the-italian</id>
+		<title>The Italian</title>
+		<author>
+			<name>Ann Radcliffe</name>
+			<uri>https://standardebooks.org/ebooks/ann-radcliffe</uri>
+		</author>
+		<published>2026-12-01T22:15:35Z</published>
+		<updated>2026-12-08T05:09:48Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">The union of two young lovers is threatened by a scheming monk.</summary>
+		<content type="html">&lt;p&gt;Vincentio di Vivaldi, the only son and heir of the rich and powerful Marchese di Vivaldi, becomes infatuated with Ellena di Rosalba, a humble young woman from Naples. Desiring her hand in marriage, he seeks to win the affections of both her and her aunt, her guardian.&lt;/p&gt; &lt;p&gt;Although he soon wins Ellena’s approval, Vincentio’s parents strongly oppose the union, considering it beneath their station. Unable to control her son, the Marchesa instead conspires with a local monk to permanently separate the lovers, and hopefully maintain the dignity of their house.&lt;/p&gt; &lt;p&gt;&lt;i&gt;The Italian&lt;/i&gt; is the last novel published by &lt;a href="https://standardebooks.org/ebooks/ann-radcliffe"&gt;Ann Radcliffe&lt;/a&gt; during her lifetime. Already a respected author of Gothic fiction, in this book she again employs some of the tropes and concepts associated with the genre, including a “pure” heroine, dark buildings, and wicked enemies. Although the novel itself received a mixed reception from contemporary critics, the antagonist, Father Schedoni, is considered by some to be a particularly interesting and strong character.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Inquisition"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Kidnapping"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Monks"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/downloads/ann-radcliffe_the-italian.epub?source=feed" length="800706" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/downloads/ann-radcliffe_the-italian_advanced.epub?source=feed" length="900118" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/downloads/ann-radcliffe_the-italian.kepub.epub?source=feed" length="787762" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/downloads/ann-radcliffe_the-italian.azw3?source=feed" length="1058910" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/ann-radcliffe/the-italian/text/single-page" length="1148917" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals</id>
+		<title>An Enquiry Concerning the Principles of Morals</title>
+		<author>
+			<name>David Hume</name>
+			<uri>https://standardebooks.org/ebooks/david-hume</uri>
+		</author>
+		<published>2026-11-30T03:17:06Z</published>
+		<updated>2026-11-30T05:38:04Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">Philosopher David Hume argues that the general principles of morality are to be understood not in terms of reason but rather in terms of the “sentiment of humanity.”</summary>
+		<content type="html">&lt;p&gt;&lt;a href="https://standardebooks.org/ebooks/david-hume"&gt;David Hume&lt;/a&gt; published &lt;i&gt;The Enquiry Concerning the Principles of Morals&lt;/i&gt; in 1751, following the publication of his &lt;a href="https://standardebooks.org/ebooks/david-hume/a-treatise-of-human-nature"&gt;&lt;i&gt;Treatise of Human Nature&lt;/i&gt;&lt;/a&gt; in 1739–40 and his &lt;a href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-human-understanding"&gt;&lt;i&gt;Enquiry Concerning Human Understanding&lt;/i&gt;&lt;/a&gt; in 1748. In these earlier works, he argues that our ability to reason is limited to matters of fact and “relations of ideas” (roughly, how concepts in our minds connect to each other). The implication is that reason can’t on its own help us discover what’s good or valuable. Rather, values in general derive from our “passions”: our perceptions of pleasure and pain that motivate us to act. Consequently, in &lt;i&gt;The Enquiry Concerning the Principles of Morals&lt;/i&gt;, which he ultimately assessed to be “incomparably the best” of his work, Hume offers an account of the general principles of morality in terms of the passions and our “sympathy,” which he understands to be our tendency to feel the passions of others.&lt;/p&gt; &lt;p&gt;The theory Hume develops is a kind of “virtue ethics,” finding our assessments of each other as having various virtues or vices as fundamental to our moral evaluations in general. Hume argues that when someone displays a character that makes them useful or agreeable (or their opposites) to themselves or to others, we naturally feel sentiments of pleasure (or pain) or of approval (or disapproval)—sentiments grounded in our sympathy with those affected by their conduct. When one has such sympathy in response to another’s character, regardless of the relation of oneself to either them or of those they affect, one’s sentiment is the “sentiment of humanity,” and the resulting evaluations are properly &lt;em&gt;moral&lt;/em&gt; evaluations, both of those characters as manifesting virtues or vices and of actions arising out of those characters as right or wrong.&lt;/p&gt; &lt;p&gt;This work is striking and original, grounded in astute observations of our moral psychology. It has had an enormous and lasting legacy on philosophical moral thought from its publication through the present day.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Ethics"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Nonfiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Philosophy"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/downloads/david-hume_an-enquiry-concerning-the-principles-of-morals.epub?source=feed" length="643785" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/downloads/david-hume_an-enquiry-concerning-the-principles-of-morals_advanced.epub?source=feed" length="1052053" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/downloads/david-hume_an-enquiry-concerning-the-principles-of-morals.kepub.epub?source=feed" length="505140" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/downloads/david-hume_an-enquiry-concerning-the-principles-of-morals.azw3?source=feed" length="648657" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/david-hume/an-enquiry-concerning-the-principles-of-morals/text/single-page" length="450992" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete</id>
+		<title>Confessions of Zeno</title>
+		<author>
+			<name>Italo Svevo</name>
+			<uri>https://standardebooks.org/ebooks/italo-svevo</uri>
+		</author>
+		<published>2026-11-20T17:17:24Z</published>
+		<updated>2026-12-08T05:20:47Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">To quit smoking, a man writes his memoirs.</summary>
+		<content type="html">&lt;p&gt;Zeno Cosini is a businessman in Trieste. Seeking to quit smoking, he starts treatment with a psychoanalyst, who asks him to write his memoirs, believing this will lead to a cure.&lt;/p&gt; &lt;p&gt;Zeno’s memoirs don’t follow a linear structure, and are instead organized by topic; it soon becomes apparent that he’s an unreliable narrator. He speaks of cigarettes, his studies, his marriage, and his business. Interlaced with his recollections are his ideas about society and the modern world, especially psychoanalysis, a then-new field of science. The character is likely partially based on &lt;a href="https://standardebooks.org/ebooks/italo-svevo"&gt;Svevo&lt;/a&gt; himself, who also lived in Trieste and was a heavy smoker. &lt;/p&gt; &lt;p&gt;&lt;i&gt;Confessions of Zeno&lt;/i&gt; is Italo Svevo’s third and final novel. His previous novels were ignored by critics and the public alike, and this one would have also remained obscure if not for Svevo’s friend and former English tutor, &lt;a href="https://standardebooks.org/ebooks/james-joyce"&gt;James Joyce&lt;/a&gt;. Joyce pushed for the novel to be translated into French; the translation received high praises from critics, leading to Svevo becoming a respected part of the modernist milieu. &lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adultery--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Sisters--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Married people--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Courtship--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Businesspeople--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Triangles (Interpersonal relations)--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Man-woman relationships--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Italian fiction--Translations into English"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Psychiatrists--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Sexual ethics--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Smoking--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.epub?source=feed" length="875650" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete_advanced.epub?source=feed" length="861429" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.kepub.epub?source=feed" length="802839" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/downloads/italo-svevo_confessions-of-zeno_beryl-de-zoete.azw3?source=feed" length="1062733" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/italo-svevo/confessions-of-zeno/beryl-de-zoete/text/single-page" length="1007716" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps</id>
+		<title>The Duke of York’s Steps</title>
+		<author>
+			<name>Henry Wade</name>
+			<uri>https://standardebooks.org/ebooks/henry-wade</uri>
+		</author>
+		<published>2026-11-18T16:55:53Z</published>
+		<updated>2026-12-01T22:41:18Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">After a wealthy banker’s sudden death is ruled to have been from natural causes, his daughter’s suspicions prompt a detective to take a second look at the case.</summary>
+		<content type="html">&lt;p&gt;Despite the pleadings of his doctor, family, and friends to consider his aneurysm, Sir Garth Fratten, a wealthy banker, refuses to curtail his work schedule. So it comes as a surprise to no one when he dies suddenly and dramatically on the Duke of York’s Steps—except to Inez, his daughter, who doesn’t accept that he died of natural causes. At her prompting, Detective-Inspector John Poole takes another look, uncovering family secrets and suspicious financial dealings. Could Fratten have been murdered?&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Detective and mystery stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Police--Great Britain--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Mystery"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/downloads/henry-wade_the-duke-of-yorks-steps.epub?source=feed" length="851843" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/downloads/henry-wade_the-duke-of-yorks-steps_advanced.epub?source=feed" length="1720967" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/downloads/henry-wade_the-duke-of-yorks-steps.kepub.epub?source=feed" length="789067" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/downloads/henry-wade_the-duke-of-yorks-steps.azw3?source=feed" length="922446" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/henry-wade/the-duke-of-yorks-steps/text/single-page" length="591889" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars</id>
+		<title>A Fighting Man of Mars</title>
+		<author>
+			<name>Edgar Rice Burroughs</name>
+			<uri>https://standardebooks.org/ebooks/edgar-rice-burroughs</uri>
+		</author>
+		<published>2026-11-15T17:49:50Z</published>
+		<updated>2026-11-15T17:49:59Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A courageous warrior of Barsoom seeks to rescue the woman he loves from savage creatures and malevolent tyrants.</summary>
+		<content type="html">&lt;p&gt;On the world of Barsoom, Hadron of Hastor leaps into action when he learns the woman he loves has been abducted. He’s driven by duty and honor despite her rejection of his proposal. He cleverly identifies the kidnappers as agents for Tul Axtar, leader of the world of Jahar. A curious and courageous adventurer, Hadron delves into previously unknown parts of Barsoom, battling savage creatures, evil despots, and even a vengeful mad scientist. He relies on his wits and warrior skills as he enacts daring escapes from ever more dire circumstances. The climactic conflict isn’t simply a battle of good versus evil—rather, it’s heavy with momentous portents due to advances in Martian weaponry, which can be devastating in the wrong hands.&lt;/p&gt; &lt;p&gt;&lt;i&gt;A Fighting Man of Mars&lt;/i&gt; was first serialized in six parts in &lt;i&gt;Blue Book Magazine&lt;/i&gt; from April to September 1930, then published as a novel in 1931.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Science fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Mars (Planet)--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Life on other planets--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Adventure"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fantasy"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Science Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/downloads/edgar-rice-burroughs_a-fighting-man-of-mars.epub?source=feed" length="776650" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/downloads/edgar-rice-burroughs_a-fighting-man-of-mars_advanced.epub?source=feed" length="1186287" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/downloads/edgar-rice-burroughs_a-fighting-man-of-mars.kepub.epub?source=feed" length="681272" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/downloads/edgar-rice-burroughs_a-fighting-man-of-mars.azw3?source=feed" length="839462" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/a-fighting-man-of-mars/text/single-page" length="590920" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel</id>
+		<title>Sir Nigel</title>
+		<author>
+			<name>Arthur Conan Doyle</name>
+			<uri>https://standardebooks.org/ebooks/arthur-conan-doyle</uri>
+		</author>
+		<published>2026-11-10T04:14:54Z</published>
+		<updated>2026-11-15T02:55:44Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A young English squire seeks honor by doing knightly deeds in the Hundred Years’ War.</summary>
+		<content type="html">&lt;p&gt;Nigel Loring, the last offspring of a noble and once thriving line of warriors, struggles, along with his grandmother, to maintain their dwindling estate. Nigel dreams of becoming a knight and performing honorable deeds, but has no means to equip himself. Through some luck and skill, he soon comes to possess a powerful warhorse and a suit of armor. He attaches himself as squire to an old family friend who is going to the wars in France. Before leaving the shores of England, Nigel pledges to his beloved that he will not return to claim her for his bride until he has performed three great deeds.&lt;/p&gt; &lt;p&gt;The adventure moves from England to war on the sea, and then to France. In the face of much danger, the company of knights is always looking to do worshipful acts to bring honor upon themselves, and they are always guided by the highest ideals of chivalry.&lt;/p&gt; &lt;p&gt;&lt;i&gt;Sir Nigel&lt;/i&gt; was first published serially in 1905. It is a prequel to &lt;a href="https://standardebooks.org/ebooks/arthur-conan-doyle/the-white-company"&gt;&lt;i&gt;The White Company&lt;/i&gt;&lt;/a&gt;, and takes place at the outset of the Hundred Years’ War.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Historical fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Hundred Years' War, 1339-1453--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Knights and knighthood--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Great Britain--History--Edward III, 1327-1377--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/downloads/arthur-conan-doyle_sir-nigel.epub?source=feed" length="871216" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/downloads/arthur-conan-doyle_sir-nigel_advanced.epub?source=feed" length="1361947" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/downloads/arthur-conan-doyle_sir-nigel.kepub.epub?source=feed" length="836593" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/downloads/arthur-conan-doyle_sir-nigel.azw3?source=feed" length="1004772" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/arthur-conan-doyle/sir-nigel/text/single-page" length="823571" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl</id>
+		<title>The Cave Girl</title>
+		<author>
+			<name>Edgar Rice Burroughs</name>
+			<uri>https://standardebooks.org/ebooks/edgar-rice-burroughs</uri>
+		</author>
+		<published>2026-11-10T03:35:05Z</published>
+		<updated>2026-11-23T16:27:39Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">An American castaway finds himself in an island inhabited by stone-age people.</summary>
+		<content type="html">&lt;p&gt;Waldo Emerson Smith-Jones is the sheltered, overly educated son of a prominent Boston family. During a voyage to the South Seas, he’s swept overboard, becoming a castaway on a secluded island. He soon becomes enamored with a local woman, and must learn how to survive in the harsh, uncivilized island environment before he can return to civilization.&lt;/p&gt; &lt;p&gt;Like other &lt;a href="https://standardebooks.org/ebooks/edgar-rice-burroughs"&gt;Edgar Rice Burroughs&lt;/a&gt; works, &lt;i&gt;The Cave Girl&lt;/i&gt; was first serialized in periodicals before being published as a single volume. The first part of the story was titled “The Cave Girl” and was serialized in &lt;i&gt;All-Story&lt;/i&gt; in 1913; the second part, titled “The Cave Man,” was serialized in &lt;i&gt;All-Story Weekly&lt;/i&gt; in 1917.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Science fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Islands--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Survival--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adventure stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Oceania--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Cave dwellers--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Adventure"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/downloads/edgar-rice-burroughs_the-cave-girl.epub?source=feed" length="561686" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/downloads/edgar-rice-burroughs_the-cave-girl_advanced.epub?source=feed" length="756419" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/downloads/edgar-rice-burroughs_the-cave-girl.kepub.epub?source=feed" length="495054" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/downloads/edgar-rice-burroughs_the-cave-girl.azw3?source=feed" length="615133" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/edgar-rice-burroughs/the-cave-girl/text/single-page" length="496880" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools</id>
+		<title>With Edged Tools</title>
+		<author>
+			<name>Henry Seton Merriman</name>
+			<uri>https://standardebooks.org/ebooks/henry-seton-merriman</uri>
+		</author>
+		<published>2026-11-10T03:14:47Z</published>
+		<updated>2026-11-30T05:38:46Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">Two English gentlemen journey to West Africa, staking their lives for a chance at a fortune which will change their futures.</summary>
+		<content type="html">&lt;p&gt;Jack Meredith is the scion of a respected family and the beau-ideal of London society; Guy Oscard has chosen to forsake that society for the lonely existence of a big game hunter. Each is now driven by love and pride to seek his fortune in West Africa, where they join a partnership to supply the world’s rarest medicine—a drug derived from the leaves of a plant which grows only on a single plateau in the interior of one of the most inaccessible, dangerous places on Earth. These two resourceful men, different though they seem, are united by strength of character and a shared sense of honor. They soon form a friendship which can survive any challenge, whether it be hostile tribesmen, the relentless power of nature, disease, or privation—but which may be destroyed by a secret awaiting them back at home.&lt;/p&gt; &lt;p&gt;&lt;i&gt;With Edged Tools&lt;/i&gt; in a sense made &lt;a href="https://standardebooks.org/ebooks/henry-seton-merriman"&gt;Henry Seton Merriman’s&lt;/a&gt; name as one of the Victorian era’s leading novelists. It showcases his ability to blend several genres—realism, romance, adventure, intrigue, social commentary—into a cohesive, fast-paced story which moved effortlessly from locale to locale and character to character. Unlike many contemporary novelists, Merriman was able to craft supporting characters and themes as memorable as his primary ones, and in &lt;i&gt;With Edged Tools&lt;/i&gt; he is able to highlight the tensions between the old class structures of England and its rising commercial class consciousness. Against that backdrop is played out a drama in which those embodying the old ways and those embracing the new all demonstrate that strength of character and sense of honor transcend any narrow sense of class.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="London (England)--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Africa, West--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/downloads/henry-seton-merriman_with-edged-tools.epub?source=feed" length="892273" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/downloads/henry-seton-merriman_with-edged-tools_advanced.epub?source=feed" length="1756321" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/downloads/henry-seton-merriman_with-edged-tools.kepub.epub?source=feed" length="836055" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/downloads/henry-seton-merriman_with-edged-tools.azw3?source=feed" length="996370" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/henry-seton-merriman/with-edged-tools/text/single-page" length="743907" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag</id>
+		<title>The Gold Bag</title>
+		<author>
+			<name>Carolyn Wells</name>
+			<uri>https://standardebooks.org/ebooks/carolyn-wells</uri>
+		</author>
+		<published>2026-11-06T20:18:35Z</published>
+		<updated>2026-11-15T02:56:33Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A detective investigates the death of a wealthy man found murdered in his own home.</summary>
+		<content type="html">&lt;p&gt;Detective Herbert Burroughs is called to West Sedgwick to investigate the murder of Joseph Crawford, a wealthy man found shot in his own home. The most substantial piece of evidence is a gold bag which has been left at the scene of the crime.&lt;/p&gt; &lt;p&gt;Among the suspects are Crawford’s niece Florence Lloyd and her fiancé Gregory Hall—a liaison which Crawford disapproved of. Before his death, Crawford often threatened to remove Lloyd from his will unless she broke off her engagement to Hall, and Crawford was in fact already in the process of doing so at the time of his death.&lt;/p&gt; &lt;p&gt;During his investigation, Burroughs rapidly falls in love with Lloyd and tries to prove her innocence, while remaining suspicious of Hall, who repeatedly refuses to provide an alibi for where he was the night of the crime. After following seemingly every possible clue to the killer’s identity, Herbert Burroughs’ idol, &lt;a href="https://standardebooks.org/collections/fleming-stone"&gt;Fleming Stone&lt;/a&gt;, a master of deduction, is called upon to help solve this difficult case.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Detective and mystery stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Stone, Fleming (Fictitious character)--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Mystery"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag.epub?source=feed" length="524233" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag_advanced.epub?source=feed" length="658125" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag.kepub.epub?source=feed" length="474798" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/downloads/carolyn-wells_the-gold-bag.azw3?source=feed" length="594881" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/carolyn-wells/the-gold-bag/text/single-page" length="506171" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/fergus-hume/the-green-mummy</id>
+		<title>The Green Mummy</title>
+		<author>
+			<name>Fergus Hume</name>
+			<uri>https://standardebooks.org/ebooks/fergus-hume</uri>
+		</author>
+		<published>2026-11-02T20:04:27Z</published>
+		<updated>2026-11-15T02:59:06Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">The arrival of a mysterious Peruvian mummy to a small English town heralds murder and a hunt for hidden Incan treasures.</summary>
+		<content type="html">&lt;p&gt;Archie Hope seeks to marry the delightful Lucy Kendal, the stepdaughter of Professor Braddock, an eccentric Egyptology enthusiast. Archie tries to gain Braddock’s approval by purchasing for him a rare Peruvian mummy—yet far from bringing a joyful resolution to Archie’s dilemma, the mummy’s arrival heralds murder and mystery. Plunged into chaos, the young couple and their friends must race to unravel a crime and uncover a missing fortune in Incan emeralds.&lt;/p&gt; &lt;p&gt;Blending classic detective fiction with light romance, &lt;i&gt;The Green Mummy&lt;/i&gt; is a classic tale from the prolific &lt;a href="https://standardebooks.org/ebooks/fergus-hume"&gt;Fergus Hume&lt;/a&gt;. By weaving popular Victorian sensibilities with the era’s fascination with antiquity and Egyptology, Hume delivers an engaging story of murder, greed, and suspense.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Detective and mystery stories"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Mystery"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/downloads/fergus-hume_the-green-mummy.epub?source=feed" length="699532" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/downloads/fergus-hume_the-green-mummy_advanced.epub?source=feed" length="1118695" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/downloads/fergus-hume_the-green-mummy.kepub.epub?source=feed" length="656574" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/downloads/fergus-hume_the-green-mummy.azw3?source=feed" length="797031" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/fergus-hume/the-green-mummy/text/single-page" length="636314" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal</id>
+		<title>The Prisoner in the Opal</title>
+		<author>
+			<name>A. E. W. Mason</name>
+			<uri>https://standardebooks.org/ebooks/a-e-w-mason</uri>
+		</author>
+		<published>2026-11-01T02:46:25Z</published>
+		<updated>2026-12-08T05:09:47Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">Disturbing vague warnings of threatening evil forces suddenly coalesce when two women disappear and a mutilated body drifts to the river bank.</summary>
+		<content type="html">&lt;p&gt;A pretty American implores wine enthusiast Ricardo to alter his plans for an upcoming visit to vineyards in France to protect her friend, who she fears is threatened by ominous occult forces. He tries to evade responsibility, only to find that his plans have been switched for him. Thrust unanticipated among unfamiliar guests at the chateau, including, unexpectedly, the pretty American, he witnesses odd events and senses sinister intrigue. The uneasy gathering erupts into chaos when two young women vanish.&lt;/p&gt; &lt;p&gt;Famous Parisian detective &lt;a href="https://standardebooks.org/collections/inspector-hanaud"&gt;Inspector Hanaud&lt;/a&gt; is in the area investigating a series of young women gone missing, and now he’s faced with another disappearance and a murder. Confusing clues are gathered from detective work, coincidences, and chance conversations, while complex characters who hide secrets ranging from amusing to insidious to satanic rotate into the picture. Hanaud desperately tries to prevent another murder of a witness as the group races to find her.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Detective and mystery stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Murder--Investigation--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Occult crime"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Mystery"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/downloads/a-e-w-mason_the-prisoner-in-the-opal.epub?source=feed" length="951316" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/downloads/a-e-w-mason_the-prisoner-in-the-opal_advanced.epub?source=feed" length="1294392" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/downloads/a-e-w-mason_the-prisoner-in-the-opal.kepub.epub?source=feed" length="908951" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/downloads/a-e-w-mason_the-prisoner-in-the-opal.azw3?source=feed" length="1062349" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/a-e-w-mason/the-prisoner-in-the-opal/text/single-page" length="731577" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/john-buchan/short-fiction</id>
+		<title>Short Fiction</title>
+		<author>
+			<name>John Buchan</name>
+			<uri>https://standardebooks.org/ebooks/john-buchan</uri>
+		</author>
+		<published>2026-10-31T16:33:39Z</published>
+		<updated>2026-12-01T22:41:23Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A collection of short fiction by John Buchan, ordered by date of publication.</summary>
+		<content type="html">&lt;p&gt;Though perhaps better known as a novelist, &lt;a href="https://standardebooks.org/ebooks/john-buchan"&gt;John Buchan&lt;/a&gt; was also a prolific author of short fiction, having published several short stories and collections during his life.&lt;/p&gt; &lt;p&gt;A Scotsman, many of Buchan’s stories are set in Scotland and feature regional folklore and customs of the region, often making use of Scottish vernacular speech. His writes in many genres, including adventure and historical fiction, and covers many themes, like spirituality and the supernatural.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Science fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Short stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Fantasy fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Scotland--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Shorts"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/john-buchan/short-fiction/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction/downloads/john-buchan_short-fiction.epub?source=feed" length="965665" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction/downloads/john-buchan_short-fiction_advanced.epub?source=feed" length="941332" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction/downloads/john-buchan_short-fiction.kepub.epub?source=feed" length="967512" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction/downloads/john-buchan_short-fiction.azw3?source=feed" length="1230755" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/john-buchan/short-fiction/text/single-page" length="1328056" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett</id>
+		<title>Ivanov</title>
+		<author>
+			<name>Anton Chekhov</name>
+			<uri>https://standardebooks.org/ebooks/anton-chekhov</uri>
+		</author>
+		<published>2026-10-31T16:07:30Z</published>
+		<updated>2026-11-15T02:55:31Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">A debt-ridden and conflicted landowner struggles with discontentment while his wife is dying of consumption.</summary>
+		<content type="html">&lt;p&gt;The titular Ivanov is a landowner who once loved life, but is now deeply depressed and listless. His wife Anna Petrovna is a Jewish woman who was disinherited by her parents after joining the Russian Church to marry him. She’s dying of tuberculosis, and her doctor, Yevgeny Konstantinovitch Lvov, begs Ivanov to take her to Crimea to help her recover. When Ivanov refuses, Lvov begins to believe that Ivanov is a horrible man—and wants to expose him so that everyone else thinks so, too.&lt;/p&gt; &lt;p&gt;Meanwhile, Ivanov is deeply in debt to the wife of his good friend, the District Chairman Pavel Kirillitch Lebedyev. Despite this, Ivanov continues to thwart this estate manager’s schemes to make more money. Meanwhile Sasha, the Lebedyev’s daughter, becomes infatuated with Ivanov, and works to save him from the black cloud that is slowly enveloping him.&lt;/p&gt; &lt;p&gt;Some want Ivanov to be happy; others want him to be miserable. But in the end, Ivanov will choose his own fate.&lt;/p&gt; &lt;p&gt;&lt;i&gt;Ivanov&lt;/i&gt; is a deep exploration of how a human being is perceived by others and themselves. As Ivanov says to Lvov: “Man is such a simple, uncomplicated machine. … No, doctor, there are too many wheels and screws and levers in any one of us for us to be able to judge each other from the first impression or from two or three external signs. I don’t understand you, you don’t understand me, and we don’t understand ourselves.”&lt;/p&gt; &lt;p&gt;&lt;i&gt;Ivanov&lt;/i&gt; was first performed in 1887, but was not a success. &lt;a href="https://standardebooks.org/ebooks/anton-chekhov"&gt;Chekhov&lt;/a&gt; made changes as a result, and when it was performed again in 1889, it was much more well-received.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Chekhov, Anton Pavlovich, 1860-1904--Translations into English"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Drama"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/downloads/anton-chekhov_ivanov_constance-garnett.epub?source=feed" length="373834" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/downloads/anton-chekhov_ivanov_constance-garnett_advanced.epub?source=feed" length="265628" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/downloads/anton-chekhov_ivanov_constance-garnett.kepub.epub?source=feed" length="283856" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/downloads/anton-chekhov_ivanov_constance-garnett.azw3?source=feed" length="362097" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/anton-chekhov/ivanov/constance-garnett/text/single-page" length="305232" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+	<entry>
+		<id>https://standardebooks.org/ebooks/joseph-conrad/short-fiction</id>
+		<title>Short Fiction</title>
+		<author>
+			<name>Joseph Conrad</name>
+			<uri>https://standardebooks.org/ebooks/joseph-conrad</uri>
+		</author>
+		<published>2026-10-27T21:09:15Z</published>
+		<updated>2026-12-08T05:10:02Z</updated>
+		<rights>Public domain in the United States. Users located outside of the United States must check their local laws before using this ebook. Original content released to the public domain via the Creative Commons CC0 1.0 Universal Public Domain Dedication.</rights>
+		<summary type="text">The complete short fiction of Joseph Conrad.</summary>
+		<content type="html">&lt;p&gt;&lt;a href="https://standardebooks.org/ebooks/joseph-conrad"&gt;Joseph Conrad&lt;/a&gt;, the Polish-born writer who published exclusively in English, is known as much for his short fiction as for his novels. Almost all of his stories were first serialized in periodicals such as &lt;i&gt;The Pall Mall Magazine&lt;/i&gt;, &lt;i&gt;Harper’s Magazine&lt;/i&gt;, and &lt;i&gt;Blackwood’s Magazine&lt;/i&gt;. They were later republished in seven collections: &lt;i&gt;Tales of Unrest&lt;/i&gt;, &lt;i&gt;Youth: A Narrative and Two Other Stories&lt;/i&gt;, &lt;i&gt;Typhoon and Other Stories&lt;/i&gt;, &lt;i&gt;A Set of Six&lt;/i&gt;, &lt;i&gt;’Twixt Land and Sea&lt;/i&gt;, &lt;i&gt;Within the Tides&lt;/i&gt;, and &lt;i&gt;Tales of Hearsay&lt;/i&gt;. Many of his stories deal with the sea and exotic locales (the Malay Archipelago, Central Africa, South America), while others reflect his wider interests, such as his fascination with the Napoleonic era.&lt;/p&gt; &lt;p&gt;Conrad’s most famous novella contained in this collection, “Heart of Darkness,” was originally published serially as a three-part story. It is a short but thematically complex novella exploring colonialism, humanity, and what constitutes a savage society. Set in the Congo in Central Africa, the tale is told in the frame of the recollections of one Charles Marlow, a captain of an ivory steamer. Marlow’s search for the mysterious and powerful “first-class agent” Kurtz gives way to a nuanced and powerful commentary on the horrors of colonialism, called by some the most analyzed work at university-level instruction.&lt;/p&gt; &lt;p&gt;Other notable works include “An Outpost of Progress,” a precursor to “Heart of Darkness,” “Youth,” based on Conrad’s own maritime experiences, “Typhoon,” in which a stubborn captain takes on a force of nature, “The Duel,” later filmed by Ridley Scott as “The Duellists,” and “The Secret Sharer,” in which a captain harbors a fugitive. This collection comprises all the short stories and novellas from Conrad’s seven short fiction collections, plus “The Sisters,” an unfinished short story published posthumously. They’re arranged in order of first publication, which in most cases means their magazine serialization.&lt;/p&gt;</content>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adventure and adventurers--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adventure stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Adventure stories, English"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Africa--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Degeneration--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="English fiction--20th century"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Europeans--Africa--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Imperialism--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Indian Ocean--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Man-woman relationships--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Psychological fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Sea stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Seafaring life--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Ship captains--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Short stories"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Short stories, English"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Trading posts--Fiction"/>
+		<category scheme="http://purl.org/dc/terms/LCSH" term="Typhoons--Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Fiction"/>
+		<category scheme="https://standardebooks.org/vocab/subjects" term="Shorts"/>
+		<media:thumbnail height="525" url="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/downloads/cover-thumbnail.jpg" width="350"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction" rel="alternate" title="This ebook’s page at Standard Ebooks" type="application/xhtml+xml"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/downloads/joseph-conrad_short-fiction.epub?source=feed" length="1544636" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/downloads/joseph-conrad_short-fiction_advanced.epub?source=feed" length="2107981" rel="enclosure" title="Advanced epub" type="application/epub+zip"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/downloads/joseph-conrad_short-fiction.kepub.epub?source=feed" length="1660686" rel="enclosure" title="Kobo Kepub epub" type="application/kepub+zip"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/downloads/joseph-conrad_short-fiction.azw3?source=feed" length="2251703" rel="enclosure" title="Amazon Kindle azw3" type="application/x-mobipocket-ebook"/>
+		<link href="https://standardebooks.org/ebooks/joseph-conrad/short-fiction/text/single-page" length="2787189" rel="enclosure" title="XHTML" type="application/xhtml+xml"/>
+	</entry>
+</feed>

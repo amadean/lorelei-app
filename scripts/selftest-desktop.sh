@@ -54,7 +54,7 @@ shot() {
 }
 
 seen=""
-deadline=$((SECONDS + 300))
+deadline=$((SECONDS + 480))
 while [ $SECONDS -lt $deadline ]; do
   if [ -f "$STATUS" ]; then
     stage=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["stage"])' "$STATUS" 2>/dev/null)
@@ -63,7 +63,7 @@ while [ $SECONDS -lt $deadline ]; do
       seen=$stage
       echo "stage: $stage${note:+ — $note}"
       case "$stage" in
-        onboarding|validated|library|settings|playing|exported|done) shot "$stage" ;;
+        onboarding|validated|library|settings|playing|exported|plugins|done) shot "$stage" ;;
       esac
       [ "$stage" = "done" ] && break
     fi
