@@ -122,11 +122,23 @@ export async function loadFeatures() {
   let list = [];
   if (!navigator.onLine) return [];
   try { list = (await api.get('/api/features')).web || []; } catch { return []; }
-  const loaded = [];
+  const cssFrag = document.createDocumentFragment();
   for (const f of list) {
-    if (f.css) document.head.append(h('link', { rel: 'stylesheet', href: `/assets/features/${enc(f.name)}.css` }));
+    if (f.css) cssFrag.append(h('link', { rel: 'stylesheet', href: `/assets/features/${enc(f.name)}.css` }));
+  }
+  if (cssFrag.childNodes.length) document.head.append(cssFrag);
+  // Fetch all feature modules in parallel, then run init() in manifest order.
+  const mods = await Promise.all(list.map((f) => import(`/assets/features/${enc(f.name)}.js`)
+    .then((mod) => ({ f, mod }))
+    .catch((err) => ({ f, err }))));
+  const loaded = [];
+  for (const { f, mod, err } of mods) {
+    if (err) {
+      console.warn(`Feature "${f.name}" failed to load:`, err); // eslint-disable-line no-console
+      toast(`The ${f.name} feature failed to load.`);
+      continue;
+    }
     try {
-      const mod = await import(`/assets/features/${enc(f.name)}.js`);
       const init = mod.default || mod.init;
       if (typeof init === 'function') await init(host);
       loaded.push(f.name);

@@ -33,7 +33,9 @@ export function renderLibrary() {
   $('#library').classList.toggle('is-empty', !items.length);
   $('#empty').hidden = items.length > 0;
   $('#shelfCount').textContent = items.length ? String(items.length) : '';
-  $('#stack').replaceChildren(...items.map(slipFor));
+  const frag = document.createDocumentFragment();
+  for (const doc of items) frag.append(slipFor(doc));
+  $('#stack').replaceChildren(frag);
   renderResume(items);
   emit('library', { items });
 }
@@ -65,7 +67,9 @@ function slipFor(doc) {
     h('div', { class: 'slip__end' }, h('p', { class: 'slip__left' }, h('b', { text: left.big }), left.small), del));
 }
 
+let resumeSeq = 0;
 async function renderResume(items) {
+  const seq = ++resumeSeq;
   const wrap = $('#resumeWrap'), box = $('#resume');
   const pick = items.find((d) => (d.progress || 0) < 0.995 && ((d.position && d.position.updated) || d.opened));
   if (!pick) { wrap.hidden = true; box.replaceChildren(); return; }
@@ -84,10 +88,11 @@ async function renderResume(items) {
         h('span', { text: started ? `${pct(pick.progress)} listened` : 'Not started' }),
         h('span', { text: `${fmtMin(pick.minutes_left)} left` })),
       bar(pick.progress),
-      h('a', { class: 'key key--ink key--wide hold__go', href: `#/read/${enc(pick.id)}` }, icon('play', 'ico ico--fill'), h('span', { text: started ? 'Resume' : 'Start listening' }))));
+      h('a', { class: 'key key--ink key--wide hold__go', href: pick.kind === 'audiobook' ? `#/x/listen/${enc(pick.id)}` : `#/read/${enc(pick.id)}` }, icon('play', 'ico ico--fill'), h('span', { text: started ? 'Resume' : 'Start listening' }))));
   box.firstChild.style.marginBottom = '18px';
   try {
     const d = await getDoc(pick.id);
+    if (seq !== resumeSeq || !quote.isConnected) return;
     const s = d.segments[(pick.position && pick.position.seg) || 0];
     if (s && d.paras[s.para]) {
       quote.textContent = `“${d.paras[s.para].text.slice(s.o, s.o + s.n).trim()}”`;

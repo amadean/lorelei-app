@@ -114,8 +114,9 @@ export default function init(host) {
     const b = document.querySelector('[data-feat="soundscape"]');
     if (!b) return;
     const live = engine.state().running && !engine.state().muted;
+    const cur = desired() || sceneId;
     b.setAttribute('aria-pressed', String(!!on));
-    b.title = on ? `Ambience on${sceneId ? `: ${sceneLabel(sceneId)}` : ''}` : 'Ambience';
+    b.title = on ? `Ambience on${cur ? `: ${sceneLabel(cur)}` : ''}` : 'Ambience';
     b.dataset.live = live ? '1' : '0';
   }
 
@@ -141,10 +142,11 @@ export default function init(host) {
 
   async function scan() {
     if (!docId || job) return;
+    const targetDoc = docId;
     busy = 'Reading the story';
     render();
     try {
-      const r = await host.api.post(`/api/soundscape/${enc(docId)}/moods`, { chapters: 0 });
+      const r = await host.api.post(`/api/soundscape/${enc(targetDoc)}/moods`, { chapters: 0 });
       job = r.job;
       for (;;) {
         await new Promise((res) => setTimeout(res, 1500));
@@ -155,8 +157,9 @@ export default function init(host) {
         if (j.status === 'done') break;
         if (j.status === 'error') throw new Error(j.detail || 'The scenes could not be read.');
       }
+      if (docId !== targetDoc) return;
       await loadMoods();
-      if (pendingAuto) { auto = true; pendingAuto = false; }
+      if (pendingAuto) { auto = true; on = true; pendingAuto = false; persist(); }
       toast(`Scenes ready for ${moods.size} chapter${moods.size === 1 ? '' : 's'}`);
     } catch (e) {
       if (pendingAuto) { pendingAuto = false; auto = false; }

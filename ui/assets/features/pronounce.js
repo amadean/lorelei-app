@@ -222,4 +222,7 @@ export default function init(host) {
     order: 40,
     render: (box, { doc }) => renderNames(box, doc),
   });
+  document.addEventListener('close', (e) => {
+    if (e.target && e.target.id === 'tocSheet') stopAudio();
+  }, true);
 }

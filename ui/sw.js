@@ -1,13 +1,13 @@
 // Lorelei service worker: app shell (network first), audio (cache first, immutable), and per-document
 // offline copies. /api/* stays network-only except for documents the user downloaded on purpose.
-const SHELL_C = 'lorelei-shell-v6';
+const SHELL_C = 'lorelei-shell-v7';
 const AUDIO_C = 'lorelei-audio-v1';
 const COVER_C = 'lorelei-covers-v1';
 const INDEX_C = 'lorelei-offline-v1';
 const INDEX_KEY = '/__offline_index';
 const DOC_PREFIX = 'lorelei-doc-';
-const SHELL = ['/', '/assets/app.css', '/assets/app.js', '/assets/host.js', '/assets/util.js', '/assets/store.js', '/assets/theme.js',
-  '/assets/library.js', '/assets/reader.js', '/assets/controls.js', '/assets/player.js', '/assets/sheets.js', '/assets/offline.js',
+const SHELL = ['/', '/assets/app.css', '/assets/app.js', '/assets/bridge.js', '/assets/host.js', '/assets/util.js', '/assets/store.js', '/assets/theme.js',
+  '/assets/library.js', '/assets/reader.js', '/assets/controls.js', '/assets/playback.js', '/assets/player.js', '/assets/native-player.js', '/assets/queue-player.js', '/assets/sheets.js', '/assets/offline.js',
   '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

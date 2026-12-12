@@ -12,7 +12,7 @@
 import { Player } from './player.js';
 import { NativeQueuePlayer } from './native-player.js';
 
-const AHEAD = 4;          // how many parts to keep queued past the one playing
+const AHEAD = 12;         // how many parts to keep queued past the one playing (screen-off runway)
 const itemId = (i) => `seg-${i}`;
 
 export class QueuePlayer extends Player {
@@ -35,10 +35,30 @@ export class QueuePlayer extends Player {
       else if (st === 'paused' && !this.wantPlay) this.setState('paused');
     });
     this.native.addEventListener('ended', () => {
+      const next = this.cur + 1;
+      if (this.cur >= 0 && next < this.nseg) {
+        if (!this.shouldContinue(next, this.cur)) {
+          this.wantPlay = false;
+          this.cue(next, 0);
+          this.emit('stopped', { reason: 'sleep' });
+          return;
+        }
+        this.play(next, 0, { auto: true });
+        return;
+      }
       this.wantPlay = false;
       this.setState('paused');
       this.emit('finished');
     });
+  }
+
+  setMeta(meta) {
+    super.setMeta(meta);
+    if (meta) {
+      if (meta.title !== undefined) this.native.title = meta.title;
+      if (meta.artist !== undefined) this.native.artist = meta.artist;
+      if (meta.artworkUrl !== undefined) this.native.artworkUrl = meta.artworkUrl;
+    }
   }
 
   get playing() { return this.state === 'playing' || (this.state === 'loading' && this.wantPlay); }
@@ -86,7 +106,8 @@ export class QueuePlayer extends Player {
       this.base = i;
       return;
     }
-    if (t > 0.05) await this.native.seek(t);
+    if (k !== this.native.index) await this.native.skipTo(k, t);
+    else if (t > 0.05) await this.native.seek(t);
   }
 
   /** Fetch and append the next few parts without interrupting playback. */
@@ -140,6 +161,14 @@ export class QueuePlayer extends Player {
   onNativeSeg(detail) {
     const i = this.base + (Number(detail && detail.i) || 0);
     if (!Number.isFinite(i) || i < 0 || i >= this.nseg) return;
+    const prev = this.cur;
+    if (prev >= 0 && i !== prev && !this.shouldContinue(i, prev)) {
+      this.wantPlay = false;
+      this.native.pause().catch(() => {});
+      this.cue(i, 0);
+      this.emit('stopped', { reason: 'sleep' });
+      return;
+    }
     this.cur = i;
     const info = this.done.get(i);
     if (info) {
@@ -151,10 +180,12 @@ export class QueuePlayer extends Player {
   }
 
   cue(i, t = 0) {
+    this.gen++;
     this.cur = Math.max(0, Math.min(i, this.nseg - 1));
     this.t0 = t;
     this.words = null; this.duration = 0;
     this.wantPlay = false;
+    this.native.pause().catch(() => {});
     this.emit('seg', { i: this.cur, cued: true });
     this.setState('paused');
     this.fetchInfo(this.cur).then((d) => {

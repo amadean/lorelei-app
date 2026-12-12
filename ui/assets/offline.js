@@ -19,10 +19,15 @@ async function ask(msg, onMessage) {
   if (!target) throw new Error('Offline storage is still starting. Try again in a moment.');
   return new Promise((resolve, reject) => {
     const ch = new MessageChannel();
-    const timer = setTimeout(() => reject(new Error('Offline storage did not answer.')), 60000);
+    let timer = 0;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => reject(new Error('Offline storage did not answer.')), 60000);
+    };
+    arm();
     ch.port1.onmessage = (e) => {
       const m = e.data || {};
-      if (onMessage && onMessage(m)) return;
+      if (onMessage && onMessage(m)) { arm(); return; }
       clearTimeout(timer);
       if (m.type === 'offline:error') reject(new Error(m.message || 'The offline copy could not be saved.'));
       else resolve(m);

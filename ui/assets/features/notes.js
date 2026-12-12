@@ -378,18 +378,25 @@ export default function init(host) {
 
   const slug = (s) => String(s || 'quote').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'quote';
 
+  let shareUrl = '';
+  const revokeShare = () => { if (shareUrl) { URL.revokeObjectURL(shareUrl); shareUrl = ''; } };
+
   async function openShare(sel) {
     const R = readerR();
     if (!R || !R.doc) return;
     const doc = R.doc;
     const sheet = makeSheet('notesShareSheet', 'Share the quote');
+    revokeShare();
     sheet.body.replaceChildren(h('div', { class: 'loading-page' }, h('span', { class: 'spin' }), 'Drawing the card'));
     openSheet(sheet.el);
     let blob;
     try { blob = await drawCard({ text: sel.text, title: doc.title, author: doc.author }); }
     catch (e) { sheet.body.replaceChildren(h('p', { class: 'import__err', text: e.message })); return; }
     const name = `${slug(doc.title)}-quote.png`;
+    revokeShare();
     const url = URL.createObjectURL(blob);
+    shareUrl = url;
+    sheet.el.addEventListener('close', revokeShare, { once: true });
     const img = h('img', { class: 'nt-card', src: url, alt: `Quote card from ${doc.title}` });
     const file = new File([blob], name, { type: 'image/png' });
     const dl = h('a', { class: 'key key--ink', href: url, download: name, text: 'Download PNG' });

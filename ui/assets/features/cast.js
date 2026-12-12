@@ -35,16 +35,21 @@ export default function init(host) {
     when: ({ doc }) => !!doc && doc.kind !== 'podcast' && !!castOf(doc),
     render: (box, { doc }) => paintTab(box, doc),
   });
+  host.bus.addEventListener('route', stopPreview);
 }
 
 // ---------------------------------------------------------------- the sheet
 
 function sheet() {
-  if (!S.sheet) S.sheet = H.ui.makeSheet('castSheet', 'Character voices');
+  if (!S.sheet) {
+    S.sheet = H.ui.makeSheet('castSheet', 'Character voices');
+    S.sheet.el.addEventListener('close', stopPreview);
+  }
   return S.sheet;
 }
 
 function openCast(doc) {
+  stopPreview();
   S.doc = doc;
   H.ui.openSheet(sheet().el);
   paint(doc);

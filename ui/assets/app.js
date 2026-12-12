@@ -29,7 +29,7 @@ async function route() {
       const d = await api.get('/api/library');
       const items = (d && d.items) || [];
       const pick = items.find((x) => (x.progress || 0) < 0.995 && ((x.position && x.position.updated) || x.opened)) || items[0];
-      if (pick) target = `#/read/${enc(pick.id)}`;
+      if (pick) target = pick.kind === 'audiobook' ? `#/x/listen/${enc(pick.id)}` : `#/read/${enc(pick.id)}`;
     } catch { /* the library itself will explain */ }
     location.hash = target;
     return;

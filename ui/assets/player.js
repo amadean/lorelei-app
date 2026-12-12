@@ -8,7 +8,13 @@ export class Player extends EventTarget {
     this.info = new Map(); this.done = new Map(); this.pool = new Map();
     this.cur = -1; this.t0 = 0; this.audio = null; this.words = null; this.duration = 0;
     this.state = 'paused'; this.gen = 0; this.raf = 0; this.live = false;
+    this.title = null; this.artist = null; this.artworkUrl = null;
     this.shouldContinue = () => true;
+  }
+  setMeta({ title, artist, artworkUrl } = {}) {
+    if (title !== undefined) this.title = title;
+    if (artist !== undefined) this.artist = artist;
+    if (artworkUrl !== undefined) this.artworkUrl = artworkUrl;
   }
   emit(type, detail = {}) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   setState(s, extra = {}) { this.state = s; this.emit('state', { state: s, ...extra }); }

@@ -74,9 +74,33 @@ function byline(item) {
 
 function inLibrary(item) {
   const lib = (HOST.store && HOST.store.S && HOST.store.S.library) || [];
-  const want = String(item.source || '').replace(/\/+$/, '');
-  if (item.source === 'gutenberg') return lib.find((d) => (d.source || '').replace(/\/+$/, '') === want);
-  return lib.find((d) => (d.source || '').replace(/\/+$/, '') === want);
+  const normSrc = (u) => String(u || '').trim().replace(/\/+$/, '');
+  if (item.source === 'gutenberg') {
+    const gid = String(item.gid ?? item.id ?? '').trim();
+    if (!gid) return undefined;
+    const want = `https://www.gutenberg.org/ebooks/${gid}`;
+    return lib.find((d) => normSrc(d.source) === want
+      || (d.extra && d.extra.explore_source === 'gutenberg' && String(d.extra.gid) === gid));
+  }
+  if (item.source === 'standard') {
+    const raw = String(item.id || '').trim().replace(/\/+$/, '');
+    if (!raw) return undefined;
+    const want = raw.startsWith('http') ? raw : `https://standardebooks.org${raw.startsWith('/') ? raw : `/${raw}`}`;
+    return lib.find((d) => normSrc(d.source) === want
+      || (d.extra && d.extra.standard_path && normSrc(d.extra.standard_path) === raw));
+  }
+  if (item.source === 'librivox') {
+    const id = String(item.id || '').trim();
+    if (!id) return undefined;
+    const ia = `https://archive.org/details/${encodeURIComponent(id)}`;
+    const lv = `https://librivox.org/${id}`;
+    return lib.find((d) => {
+      const s = normSrc(d.source);
+      return s === ia || s === lv || (d.extra && String(d.extra.librivox_id || '') === id);
+    });
+  }
+  const want = normSrc(item.source);
+  return lib.find((d) => normSrc(d.source) === want);
 }
 
 function remember(doc) {
@@ -309,18 +333,19 @@ async function renderListen(box, params) {
   audio.className = 'xp-audio';
   audio.hidden = true;
 
+  const initSpeed = readSpeed();
   const playBtn = h('button', { class: 'key key--round xp-play', type: 'button', 'aria-label': 'Play' }, icon('play', 'ico ico--fill'));
   const back = h('button', { class: 'key key--round key--sm xp-skip', type: 'button', 'aria-label': 'Back 15 seconds' }, icon('back'));
   const fwd = h('button', { class: 'key key--round key--sm xp-skip', type: 'button', 'aria-label': 'Forward 15 seconds' }, icon('next'));
-  const speed = h('button', { class: 'key chip', type: 'button', 'aria-label': 'Playback speed' }, h('span', { text: '1×' }));
-  const sleep = h('button', { class: 'key chip xp-sleep', type: 'button', 'aria-label': 'Sleep timer' }, icon('moon'), h('span', { text: 'Sleep' }));
+  const speed = h('button', { class: 'key chip', type: 'button', 'aria-label': 'Playback speed' }, h('span', { text: `${initSpeed}×` }));
+  const sleep = h('button', { class: 'key chip xp-sleep', type: 'button', 'aria-label': 'Sleep timer', 'aria-pressed': 'false' }, icon('moon'), h('span', { text: 'Sleep' }));
   const now = h('p', { class: 'xp-player__now', text: d.sections[start.section] ? d.sections[start.section].title : '' });
   const clock = h('span', { class: 'small muted', text: '0:00 / 0:00' });
   const seek = h('input', { class: 'xp-seek', type: 'range', min: '0', max: '1000', value: '0', 'aria-label': 'Chapter position' });
   const chapters = h('ol', { class: 'xp-chapters', 'aria-label': 'Chapters' });
   const rows = [];
 
-  const state = { idx: Math.max(0, Math.min(d.sections.length - 1, start.section | 0)), speed: readSpeed(), timer: 0, endAt: 0,
+  const state = { idx: Math.max(0, Math.min(d.sections.length - 1, start.section | 0)), speed: initSpeed, timer: 0, endAt: 0,
     saved: 0, playing: false };
 
   function chapterRow(sec, i) {
@@ -329,7 +354,7 @@ async function renderListen(box, params) {
       h('span', { class: 'xp-chapter__t', text: sec.title }),
       h('span', { class: 'xp-chapter__d small muted', text: fmtTime(sec.duration) }));
     row.addEventListener('click', () => { load(i, 0, true, true); });
-    return h('li', {}, row);
+    return row;
   }
 
   function paintRows() {
@@ -343,6 +368,7 @@ async function renderListen(box, params) {
     audio.src = sec.url;
     now.textContent = sec.title;
     paintRows();
+    mediaSession();
     const set = () => { try { audio.currentTime = Math.max(0, seconds || 0); } catch { /* not ready yet */ } };
     if (audio.readyState >= 1) set(); else audio.addEventListener('loadedmetadata', set, { once: true });
     paintClock();
@@ -359,6 +385,7 @@ async function renderListen(box, params) {
   }
 
   function play() {
+    if (HOST.player && HOST.player.playing) HOST.player.pause();
     audio.play().then(() => { state.playing = true; setIcon(playBtn, 'pause'); playBtn.setAttribute('aria-label', 'Pause'); })
       .catch(() => { state.playing = false; toast('Tap play to start the recording.'); });
   }
@@ -404,16 +431,31 @@ async function renderListen(box, params) {
     const i = SPEEDS.indexOf(state.speed);
     state.speed = SPEEDS[(i + 1) % SPEEDS.length];
     audio.playbackRate = state.speed;
-    speed.textContent = `${state.speed}×`;
+    const sp = speed.querySelector('span');
+    if (sp) sp.textContent = `${state.speed}×`;
+    else speed.textContent = `${state.speed}×`;
     try { localStorage.setItem('lorelei-explore-speed', String(state.speed)); } catch { /* private mode */ }
   }
 
   function setSleep(minutes) {
     clearTimeout(state.timer);
     state.endAt = 0;
-    if (!minutes) { sleep.querySelector('span').textContent = 'Sleep'; return; }
+    const label = sleep.querySelector('span');
+    if (!minutes) {
+      if (label) label.textContent = 'Sleep';
+      sleep.setAttribute('aria-pressed', 'false');
+      return;
+    }
     state.endAt = Date.now() + minutes * 60000;
-    state.timer = setTimeout(() => { pause(); toast('Sleep timer stopped the recording.'); state.endAt = 0; sleep.querySelector('span').textContent = 'Sleep'; }, minutes * 60000);
+    if (label) label.textContent = `${minutes} min`;
+    sleep.setAttribute('aria-pressed', 'true');
+    state.timer = setTimeout(() => {
+      pause();
+      toast('Sleep timer stopped the recording.');
+      state.endAt = 0;
+      if (label) label.textContent = 'Sleep';
+      sleep.setAttribute('aria-pressed', 'false');
+    }, minutes * 60000);
     toast(`Sleeping in ${minutes} minutes.`);
   }
 
