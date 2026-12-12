@@ -73,6 +73,63 @@ async function call(command, payload) {
   return mod.invoke(`plugin:${PLUGIN}|${command}`, payload);
 }
 
+async function listenPlugin(event, handler) {
+  const tauri = globalThis.__TAURI__;
+  if (tauri && tauri.core && typeof tauri.core.addPluginListener === 'function') {
+    return tauri.core.addPluginListener(PLUGIN, event, handler);
+  }
+  const internals = globalThis.__TAURI_INTERNALS__;
+  if (!internals || typeof internals.transformCallback !== 'function') return null;
+  let nextIdx = 0;
+  const pending = Object.create(null);
+  let endIdx = -1;
+  const dispatch = (msg) => { try { handler(msg); } catch { /* listener error */ } };
+  const cleanup = () => { try { internals.unregisterCallback(id); } catch { /* ignore */ } };
+  const id = internals.transformCallback((e) => {
+    if (!e || typeof e !== 'object' || !('index' in e)) { dispatch(e); return; }
+    const idx = e.index;
+    if ('end' in e) {
+      if (idx === nextIdx) cleanup();
+      else endIdx = idx;
+      return;
+    }
+    if (idx === nextIdx) {
+      dispatch(e.message);
+      nextIdx += 1;
+      while (nextIdx in pending) {
+        const msg = pending[nextIdx];
+        delete pending[nextIdx];
+        dispatch(msg);
+        nextIdx += 1;
+      }
+      if (nextIdx === endIdx) cleanup();
+    } else {
+      pending[idx] = e.message;
+    }
+  }, false);
+  const channel = {
+    id,
+    __TAURI_TO_IPC_KEY__: () => `__CHANNEL__:${id}`,
+    toJSON: () => `__CHANNEL__:${id}`,
+  };
+  try {
+    await call('register_listener', { event, handler: channel });
+  } catch {
+    try {
+      await call('registerListener', { event, handler: channel });
+    } catch {
+      cleanup();
+      return null;
+    }
+  }
+  return {
+    unregister: async () => {
+      try { await call('remove_listener', { event, channelId: id }); } catch { /* ignore */ }
+      cleanup();
+    },
+  };
+}
+
 /**
  * Queue player over the native plugin. Same shape as the web Player for the parts the reader
  * touches: load / append / play / pause / setSpeed / seek, and seg / tick / state / ended events.
@@ -94,10 +151,22 @@ export class NativeQueuePlayer extends EventTarget {
     this.timer = 0;
     this.polling = false;
     this.finished = false;
+    this._listeners = [];
     this._onVisibility = () => this.syncPolling();
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('visibilitychange', this._onVisibility);
     }
+    this._wireNativeEvents();
+  }
+
+  _wireNativeEvents() {
+    if (!NATIVE_QUEUE_AVAILABLE) return;
+    Promise.all([
+      listenPlugin('native_audio_queue_item', (detail) => this.handleNativeEvent('item', detail || {})),
+      listenPlugin('native_audio_queue_ended', (detail) => this.handleNativeEvent('ended', detail || {})),
+    ]).then((list) => {
+      for (const l of list) if (l) this._listeners.push(l);
+    }).catch(() => {});
   }
 
   get playing() {
@@ -221,6 +290,10 @@ export class NativeQueuePlayer extends EventTarget {
 
   destroy() {
     this.stopPolling();
+    for (const l of this._listeners) {
+      if (l && typeof l.unregister === 'function') l.unregister().catch(() => {});
+    }
+    this._listeners = [];
     if (typeof document !== 'undefined' && document.removeEventListener) {
       document.removeEventListener('visibilitychange', this._onVisibility);
     }

@@ -80,8 +80,22 @@ pub fn coerce_scene(value: Option<&Value>) -> Option<&'static str> {
     if let Some(s) = SCENES.iter().find(|s| s.id == key) {
         return Some(s.id);
     }
-    // "rain (light)" or "scene: ocean" still name a scene.
-    SCENES.iter().find(|s| key.split('-').any(|part| part == s.id) || key.starts_with(s.id)).map(|s| s.id)
+    // "rain (light)" or "scene: ocean" still name a scene, while "nightmare"/"rainbow"/"cafeteria" do not.
+    let tokens: Vec<&str> = key
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .collect();
+    SCENES
+        .iter()
+        .find(|s| {
+            if s.id.contains('-') {
+                let parts: Vec<&str> = s.id.split('-').collect();
+                tokens.windows(parts.len()).any(|w| w == parts.as_slice())
+            } else {
+                tokens.iter().any(|t| *t == s.id)
+            }
+        })
+        .map(|s| s.id)
 }
 
 /// `0..1`, rounded to two places; anything unusable becomes the default.
@@ -508,7 +522,19 @@ mod tests {
 
     #[test]
     fn coerce_scene_rejects_everything_else() {
-        for value in [json!("thunderstorm"), json!(""), json!("  "), Value::Null, json!(7), json!(["rain"]), json!("purple noise")] {
+        for value in [
+            json!("thunderstorm"),
+            json!("nightmare"),
+            json!("rainbow"),
+            json!("cafeteria"),
+            json!("raindrop"),
+            json!(""),
+            json!("  "),
+            Value::Null,
+            json!(7),
+            json!(["rain"]),
+            json!("purple noise"),
+        ] {
             assert_eq!(coerce_scene(Some(&value)), None, "value {value:?}");
         }
         assert_eq!(coerce_scene(None), None);

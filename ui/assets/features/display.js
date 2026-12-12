@@ -234,22 +234,27 @@ export default function init(host) {
     return t.length;
   }
 
+  let lastSentKey = '';
+
   function paintSentence() {
     // every early exit records why, so a browser without the Custom Highlight API is diagnosable
     const why = (m) => { D.why = m; return m; };
     if (!('highlights' in CSS) || typeof Highlight !== 'function') { why('no highlight api'); return; }
-    CSS.highlights.delete(HL);
-    if (D.prefs.hl !== 'sentence') { why('hl is ' + D.prefs.hl); return; }
+    if (D.prefs.hl !== 'sentence') { CSS.highlights.delete(HL); lastSentKey = ''; why('hl is ' + D.prefs.hl); return; }
     const R = host.reader && host.reader.R;
     const span = R && R.curWord;
-    if (!span || !R.paras) { why('no word'); return; }
+    if (!span || !R.paras) { CSS.highlights.delete(HL); lastSentKey = ''; why('no word'); return; }
     const paraEl = span.closest('.para');
     const p = paraEl ? Number(paraEl.dataset.p) : R.curPara >= 0 ? R.curPara : -1;
-    if (!R.paras[p]) { why('no para ' + p); return; }
+    if (!R.paras[p]) { CSS.highlights.delete(HL); lastSentKey = ''; why('no para ' + p); return; }
     const text = R.paras[p].text || '';
     const at = Number(span.dataset.o) || 0;
     const a = sentenceStart(text, at), b = sentenceEnd(text, at);
-    if (b <= a) { why(`empty sentence ${a}..${b}`); return; }
+    if (b <= a) { CSS.highlights.delete(HL); lastSentKey = ''; why(`empty sentence ${a}..${b}`); return; }
+    const key = `${R.id || ''}:${R.chap}:${p}:${a}:${b}`;
+    if (key === lastSentKey && CSS.highlights.has(HL)) return;
+    CSS.highlights.delete(HL);
+    lastSentKey = '';
     const txt = span.closest('.para__text');
     if (!txt) { why('no text node'); return; }
     let off = 0, sn = null, so = 0, en = null, eo = 0;
@@ -267,6 +272,7 @@ export default function init(host) {
       range.setStart(sn, Math.max(0, Math.min(so, (sn.nodeValue || '').length)));
       range.setEnd(en, Math.max(0, Math.min(eo, (en.nodeValue || '').length)));
       CSS.highlights.set(HL, new Highlight(range));
+      lastSentKey = key;
     } catch (e) { why('range failed ' + e.message); }
   }
 

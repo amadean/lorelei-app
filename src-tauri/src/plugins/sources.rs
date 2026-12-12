@@ -13,7 +13,6 @@
 use super::kit::{BoxFuture, Kit, Plugin, Progress, Reply, Request};
 use crate::import::{self, clean, Block, BlockKind, Chapter, Doc, DocKind};
 use crate::segment::{self, ChapterSpan};
-use crate::store::DocMeta;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -70,8 +69,9 @@ impl ReqwestHttp {
     fn new() -> ReqwestHttp {
         ReqwestHttp {
             client: reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::limited(10))
+                .redirect(crate::import::net::safe_redirect_policy())
                 .timeout(Duration::from_secs(30))
+                .connect_timeout(Duration::from_secs(10))
                 .build()
                 .expect("http client"),
         }
@@ -83,6 +83,8 @@ impl Http for ReqwestHttp {
         let client = self.client.clone();
         let url = url.to_string();
         Box::pin(async move {
+            let parsed = crate::import::net::check_url(&url)?;
+            crate::import::net::check_url_dns(&parsed).await?;
             let response = client
                 .get(&url)
                 .header(reqwest::header::USER_AGENT, crate::import::web::BOT_UA)
@@ -93,7 +95,7 @@ impl Http for ReqwestHttp {
                 .map_err(|e| format!("That site did not answer ({}).", e.without_url()))?;
             let status = response.status().as_u16();
             let final_url = response.url().to_string();
-            let body = response.bytes().await.map_err(|e| format!("That site did not answer ({}).", e.without_url()))?.to_vec();
+            let body = crate::import::net::read_bytes_limited(response, crate::import::net::MAX_WEB_BYTES).await?;
             Ok(HttpResponse { status, body, url: final_url })
         })
     }
@@ -148,7 +150,7 @@ fn bot_wall(response: &HttpResponse) -> bool {
 /// One polite GET. `Blocked` on a bot wall, `Failed` on any other error status.
 async fn get_ok(h: &dyn Http, url: &str) -> Result<HttpResponse, SourceError> {
     let response = h.get(url).await.map_err(SourceError::Failed)?;
-    if response.status == 403 || response.status == 429 || response.status == 503 || bot_wall(&response) {
+    if bot_wall(&response) {
         return Err(SourceError::blocked(site_name(url), format!("HTTP {}", response.status)));
     }
     if response.status >= 400 {
@@ -207,17 +209,18 @@ fn site_name(url: &str) -> String {
 }
 
 fn host_matches(key: &str, host: &str, path: &str) -> bool {
+    use crate::import::net::is_host_or_sub;
     match key {
-        "wikipedia" => host.ends_with("wikipedia.org") && path.contains("/wiki/"),
-        "substack" => host.ends_with("substack.com") && path.contains("/p/"),
+        "wikipedia" => is_host_or_sub(host, "wikipedia.org") && path.contains("/wiki/"),
+        "substack" => is_host_or_sub(host, "substack.com") && path.contains("/p/"),
         "gdocs" => host == "docs.google.com" && path.starts_with("/document/"),
-        "ao3" => host.ends_with("archiveofourown.org") && path.contains("/works/"),
-        "royalroad" => host.ends_with("royalroad.com") && path.contains("/fiction/"),
-        "fanfiction" => host.ends_with("fanfiction.net") && path.contains("/s/"),
-        "wattpad" => host.ends_with("wattpad.com") && path.contains("/story/"),
-        "x" => (host.ends_with("x.com") || host.ends_with("twitter.com")) && path.contains("/status/"),
+        "ao3" => is_host_or_sub(host, "archiveofourown.org") && path.contains("/works/"),
+        "royalroad" => is_host_or_sub(host, "royalroad.com") && path.contains("/fiction/"),
+        "fanfiction" => is_host_or_sub(host, "fanfiction.net") && path.contains("/s/"),
+        "wattpad" => is_host_or_sub(host, "wattpad.com") && path.contains("/story/"),
+        "x" => (is_host_or_sub(host, "x.com") || is_host_or_sub(host, "twitter.com")) && path.contains("/status/"),
         "hn" => host == "news.ycombinator.com" && path == "/item",
-        "reddit" => host.ends_with("reddit.com") && path.contains("/comments/"),
+        "reddit" => is_host_or_sub(host, "reddit.com") && path.contains("/comments/"),
         "feed" => FEED_HINT.is_match(path) || FEED_HINT.is_match(host),
         _ => false,
     }
@@ -275,7 +278,7 @@ fn blocked_json(key: &str, detail: &str) -> Value {
 fn status_for(kit: &Kit, key: &str, url: &str) -> Value {
     let host = Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.to_lowercase())).unwrap_or_default();
     if key == "substack" {
-        if host.ends_with("substack.com") {
+        if crate::import::net::is_host_or_sub(&host, "substack.com") {
             return blocked_json(key, "HTTP 403 (Cloudflare)");
         }
         return json!({
@@ -295,7 +298,7 @@ fn status_for(kit: &Kit, key: &str, url: &str) -> Value {
 }
 
 fn record_blocked(kit: &Kit, key: &str, detail: &str) {
-    if adapter(key).is_none() || key == "web" || key == "substack" {
+    if adapter(key).is_none() || key == "web" || key == "substack" || key == "feed" {
         return;
     }
     let mut data = runtime_blocks(kit);
@@ -501,6 +504,9 @@ fn collect_elements<'a>(node: &ego_tree::NodeRef<'a, scraper::Node>, extra: &Dro
         let name = el.name();
         if HEAD_TAGS.contains(&name) || matches!(name, "p" | "ul" | "ol" | "dl" | "blockquote") {
             out.push(elref);
+            // Do not recurse into emitted containers (e.g., <p> inside <li> or <blockquote>)
+            // so their text is not duplicated as separate paragraphs.
+            continue;
         }
         collect_elements(&child, extra, out);
     }
@@ -1196,6 +1202,14 @@ fn post_blocks(t: &Value) -> Vec<Block> {
     out
 }
 
+fn json_id(v: Option<&Value>) -> String {
+    match v {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
 pub fn fetch_x<'a>(h: &'a dyn Http, url: &'a str) -> BoxFuture<'a, Result<Import, SourceError>> {
     let url = url.to_string();
     Box::pin(async move {
@@ -1219,7 +1233,11 @@ pub fn fetch_x<'a>(h: &'a dyn Http, url: &'a str) -> BoxFuture<'a, Result<Import
         } else {
             posts = vec![status.clone()];
             let mut seen = std::collections::HashSet::new();
-            seen.insert(status.get("id").map(|v| v.to_string()).unwrap_or_default());
+            let first_id = json_id(status.get("id"));
+            if !first_id.is_empty() {
+                seen.insert(first_id);
+            }
+            seen.insert(id.clone());
             let mut cur = status.clone();
             while posts.len() < 50 {
                 let pid = parent_id(&cur);
@@ -1239,7 +1257,8 @@ pub fn fetch_x<'a>(h: &'a dyn Http, url: &'a str) -> BoxFuture<'a, Result<Import
         }
         let mut uniq: HashMap<String, Value> = HashMap::new();
         for p in posts {
-            let key = p.get("id").map(|v| v.to_string()).unwrap_or_else(|| uniq.len().to_string());
+            let pid = json_id(p.get("id"));
+            let key = if pid.is_empty() { uniq.len().to_string() } else { pid };
             uniq.insert(key, p);
         }
         let mut posts: Vec<Value> = uniq.into_values().collect();
@@ -1407,25 +1426,25 @@ fn parse_timestamp(text: &str) -> f64 {
 }
 
 fn iso_timestamp(text: &str) -> Option<f64> {
-    let (date, rest) = text.split_once('T')?;
+    let (date, rest) = text.split_once(['T', 't', ' '])?;
     let mut dp = date.split('-');
     let y: i32 = dp.next()?.parse().ok()?;
     let m: u32 = dp.next()?.parse().ok()?;
     let d: u32 = dp.next()?.parse().ok()?;
-    let mut time = rest;
+    let mut time = rest.trim();
     let mut offset = 0i64;
-    if let Some(idx) = rest.rfind(['+', '-']) {
+    if let Some(idx) = time.rfind(['+', '-']) {
         if idx > 0 {
-            time = &rest[..idx];
-            let sign = if rest.as_bytes()[idx] == b'-' { -1 } else { 1 };
-            let zone = &rest[idx + 1..];
+            let zone = &time[idx + 1..];
+            let sign = if time.as_bytes()[idx] == b'-' { -1 } else { 1 };
+            time = &time[..idx];
             let mut zp = zone.split(':');
             let hh: i64 = zp.next()?.parse().ok()?;
             let mm: i64 = zp.next().unwrap_or("0").parse().unwrap_or(0);
             offset = sign * (hh * 3600 + mm * 60);
         }
     }
-    let time = time.trim_end_matches('Z');
+    let time = time.trim_end_matches(['Z', 'z']);
     let mut tp = time.split(':');
     let hh: i64 = tp.next()?.parse().ok()?;
     let mi: i64 = tp.next().unwrap_or("0").parse().unwrap_or(0);
@@ -1555,23 +1574,7 @@ fn append_body(kit: &Kit, doc_id: &str, body: &mut segment::Body, d: &Doc) -> Re
     }
     body.chars = body.segments.iter().map(|s| s.text.chars().count()).sum();
     body.minutes = round1(body.chars as f64 / 15.0 / 60.0);
-    // `kit.update_doc_body` round-trips the library row through `DocMeta`, whose `voice`
-    // field is a plain String while the row returns null for "no voice". Save with an
-    // explicitly built meta instead so a document without a voice can still gain chapters.
-    let meta = kit.store().doc_row(doc_id).map_err(|e| e.to_string())?.ok_or("No such document.")?;
-    let text = |key: &str| meta.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let cover = text("cover").trim_start_matches("/covers/").to_string();
-    let dm = DocMeta {
-        title: text("title"),
-        author: text("author"),
-        kind: text("kind"),
-        source: text("source"),
-        cover,
-        created: meta.get("created").and_then(|v| v.as_f64()),
-        voice: text("voice"),
-        extra: meta.get("extra").cloned().unwrap_or_else(|| json!({})),
-    };
-    kit.store().save_doc(doc_id, &dm, body).map_err(|e| e.to_string())
+    kit.update_doc_body(doc_id, body)
 }
 
 async fn refresh_feed(kit: &Kit, row: &Value, limit: usize) -> Result<Value, SourceError> {

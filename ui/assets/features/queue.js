@@ -149,7 +149,7 @@ export default function init(host) {
   host.player.addEventListener('finished', async () => {
     if (Date.now() - sleepAt < 3000) return;                 // the sleep timer ended this
     const sleep = document.querySelector('.js-sleep');
-    if (sleep && sleep.getAttribute('aria-pressed') === 'true') return; // a timer is still set
+    if (sleep && sleep.getAttribute('aria-pressed') === 'true' && sleep.dataset.mode === 'chapter') return; // end-of-chapter timer stops here
     let q;
     try { q = await api.get('/api/queue'); } catch { return; }
     if (!q.autoplay) return;

@@ -163,8 +163,10 @@ pub fn from_text(raw: &str, title: &str, kind: &str) -> ImportResult<Doc> {
 
 static MD_IMAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"!\[[^\]]*\]\([^)]*\)").unwrap());
 static MD_LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]*\)").unwrap());
-static MD_EMPHASIS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"[*_`]{1,3}([^*_`]+)[*_`]{1,3}").unwrap());
+static MD_STAR_TICK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[*`]{1,3}([^*`]+)[*`]{1,3}").unwrap());
+static MD_UNDER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(^|[^\w])_{1,3}([^_]+)_{1,3}([^\w]|$)").unwrap());
 static MD_HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#{1,3})\s+(.*)").unwrap());
 static MD_LIST: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*([-*+]|\d+\.)\s+").unwrap());
@@ -176,7 +178,8 @@ fn flush_markdown(buf: &mut Vec<String>, cur: &mut Option<Chapter>, doc_title: &
     let joined = clean(&buf.join("\n"));
     let para = MD_IMAGE.replace_all(&joined, "").to_string();
     let para = MD_LINK.replace_all(&para, "$1").to_string();
-    let para = MD_EMPHASIS.replace_all(&para, "$1").to_string();
+    let para = MD_STAR_TICK.replace_all(&para, "$1").to_string();
+    let para = MD_UNDER.replace_all(&para, "$1$2$3").to_string();
     let kind = if para.starts_with('>') { BlockKind::Q } else { BlockKind::P };
     let para = para.trim_start_matches(['>', ' ']).trim().to_string();
     if !para.is_empty() {
@@ -192,6 +195,7 @@ fn flush_markdown(buf: &mut Vec<String>, cur: &mut Option<Chapter>, doc_title: &
 
 /// Markdown: headings become chapters (levels 1-2) or inline headings (level 3).
 pub fn from_markdown(text: &str, title: &str) -> ImportResult<Doc> {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let mut chapters: Vec<Chapter> = Vec::new();
     let mut cur: Option<Chapter> = None;
     let mut buf: Vec<String> = Vec::new();

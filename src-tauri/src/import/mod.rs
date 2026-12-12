@@ -27,6 +27,7 @@ pub mod epub;
 pub mod gutenberg;
 pub mod html;
 pub mod model;
+pub mod net;
 pub mod pdf;
 pub mod text;
 pub mod web;
@@ -72,7 +73,7 @@ pub fn from_file(data: &[u8], filename: &str) -> ImportResult<Doc> {
     }
     let text = match std::str::from_utf8(data) {
         Ok(t) => t.to_string(),
-        Err(_) => encoding_rs::mem::decode_latin1(data).into_owned(),
+        Err(_) => encoding_rs::WINDOWS_1252.decode(data).0.into_owned(),
     };
     let kind = if matches!(ext.as_str(), "md" | "markdown") { "md" } else { "txt" };
     let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();

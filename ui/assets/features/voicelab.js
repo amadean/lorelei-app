@@ -197,6 +197,7 @@ export default function init(host) {
       const d = await api.get('/api/voicelab/presets');
       VL.presets = d.presets || {};
       VL.levels = d.levels || {};
+      if (host.store && host.store.S) host.store.S.presets = { ...VL.presets };
     } catch { /* balanced by default */ }
     paintDelivery();
   }
@@ -217,6 +218,7 @@ export default function init(host) {
     try {
       const d = await api.put('/api/voicelab/presets', { [v.id]: preset });
       VL.presets = d.presets || VL.presets;
+      if (host.store && host.store.S) host.store.S.presets = { ...VL.presets };
       toast(`${v.title}: ${level} delivery`);
     } catch (e) {
       VL.presets = before;
@@ -630,6 +632,7 @@ export default function init(host) {
         const p = await api.post('/api/voicelab/preview', { voice: v.id });
         await setTestClip(p.url);
       } catch { /* the preview may lag a moment behind the clone */ }
+      if (VL.take && VL.take.url) URL.revokeObjectURL(VL.take.url);
       VL.take = null;
       ui.take.hidden = true;
       ui.consent.checked = false;

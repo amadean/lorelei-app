@@ -73,18 +73,29 @@ impl Jobs {
     }
 
     async fn export_inner(&self, job_id: &str, doc_id: &str, chapter: Option<usize>, voice: Option<String>) -> Result<String, String> {
-        let meta: DocMeta = match self.store.doc_row(doc_id).map_err(|e| e.to_string())? {
-            Some(row) => DocMeta {
-                title: row["title"].as_str().unwrap_or("Lorelei").to_string(),
-                author: row["author"].as_str().unwrap_or("").to_string(),
-                kind: row["kind"].as_str().unwrap_or("").to_string(),
-                voice: row["voice"].as_str().unwrap_or("").to_string(),
-                ..Default::default()
-            },
-            None => return Err("No such document.".to_string()),
+        let Some(row) = self.store.doc_row(doc_id).map_err(|e| e.to_string())? else {
+            return Err("No such document.".to_string());
+        };
+        let meta = DocMeta {
+            title: row["title"].as_str().unwrap_or("Lorelei").to_string(),
+            author: row["author"].as_str().unwrap_or("").to_string(),
+            kind: row["kind"].as_str().unwrap_or("").to_string(),
+            voice: row["voice"].as_str().unwrap_or("").to_string(),
+            ..Default::default()
         };
         let body: Body = self.store.load_body(doc_id).map_err(|e| e.to_string())?.ok_or("No such document.")?;
-        let v = voice.filter(|v| !v.is_empty()).or_else(|| Some(meta.voice.clone()).filter(|v| !v.is_empty())).unwrap_or_else(|| crate::store::DEFAULT_VOICE.to_string());
+        let v = voice
+            .filter(|v| !v.is_empty())
+            .or_else(|| Some(meta.voice.clone()).filter(|v| !v.is_empty()))
+            .or_else(|| {
+                self.store
+                    .settings()
+                    .ok()
+                    .and_then(|m| m.get("voice").and_then(|v| v.as_str()).map(str::to_string))
+                    .filter(|v| !v.is_empty())
+            })
+            .unwrap_or_else(|| crate::store::DEFAULT_VOICE.to_string());
+        let speakers = crate::commands::speakers_for_row(&self.store, &row);
 
         let (lo, hi, label) = match chapter {
             Some(ch) if ch < body.chapters.len() => {
@@ -104,6 +115,7 @@ impl Jobs {
         let engine = Arc::clone(&self.engine);
         let body_ref = &body;
         let voice_ref = v.clone();
+        let speakers_ref = speakers.as_deref();
         let job = job_id.to_string();
         let doc = doc_id.to_string();
         let entries: Vec<SegmentEntry> = futures::stream::iter(lo..hi)
@@ -115,7 +127,7 @@ impl Jobs {
                 let voice = voice_ref.clone();
                 let done = &done;
                 async move {
-                    let e = engine.segment_audio(body_ref, j, &voice, None).await;
+                    let e = engine.segment_audio(body_ref, j, &voice, speakers_ref).await;
                     let n = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                     let entry = match e {
                         Ok(entry) => entry,
@@ -195,10 +207,11 @@ pub fn id3v2_len(data: &[u8]) -> usize {
 /// Join MP3 files byte-wise. Frames concatenate, so the result plays as one file; only the
 /// first file keeps its ID3v2 tag.
 pub fn concat_mp3(files: &[PathBuf], out: &Path) -> std::io::Result<usize> {
-    let mut joined: Vec<u8> = Vec::new();
+    let total_est: usize = files.iter().filter_map(|f| fs::metadata(f).ok().map(|m| m.len() as usize)).sum();
+    let mut joined: Vec<u8> = Vec::with_capacity(total_est);
     for (i, f) in files.iter().enumerate() {
         let data = fs::read(f)?;
-        let skip = if i == 0 { 0 } else { id3v2_len(&data) };
+        let skip = if i == 0 { 0 } else { id3v2_len(&data).min(data.len()) };
         joined.extend_from_slice(&data[skip..]);
     }
     if let Some(parent) = out.parent() {

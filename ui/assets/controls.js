@@ -173,7 +173,6 @@ function selectionBar() {
 }
 // word events for features (e.g. live captions, analytics)
 let lastWordSent = null;
-player.addEventListener('tick', () => { if (R.curWord && R.curWord !== lastWordSent) { lastWordSent = R.curWord; hostEmit('word', { word: R.curWord.textContent, p: R.curPara, i: player.cur }); } });
 function goChapter(c) {
   const { s0, s1 } = chapRange(c);
   if (s1 > s0) goSeg(s0); else { renderChapter(c); window.scrollTo({ top: 0 }); }
@@ -237,6 +236,10 @@ function changeVoice(id) {
   else if (wasPlaying) player.play(i, 0); else if (i >= 0) player.cue(i, 0);
 }
 document.addEventListener('defaultvoice', () => { if (R.doc && !R.doc.voice && R.doc.kind !== 'podcast') changeVoice(S.settings.voice); });
+document.addEventListener('docvoice', (e) => {
+  const d = e && e.detail;
+  if (d && R.doc && R.id === d.id && R.doc.kind !== 'podcast') { R.doc.voice = d.voice; changeVoice(d.voice); }
+});
 
 // ---------- speed ----------
 let speedT = 0;
@@ -257,6 +260,7 @@ const SL = { mode: 'off', until: 0, timer: 0 };
 function paintSleep() {
   const on = SL.mode !== 'off';
   const b = $('.js-sleep'); b.setAttribute('aria-pressed', String(on));
+  b.dataset.mode = typeof SL.mode === 'number' ? 'timed' : SL.mode;
   $('#sleepLabel').textContent = SL.mode === 'chapter' ? 'End of chapter' : on ? `${Math.max(1, Math.ceil((SL.until - Date.now()) / 60000))} min` : 'Sleep';
   b.setAttribute('aria-label', on ? `Sleep timer: ${$('#sleepLabel').textContent}` : 'Sleep timer');
 }
@@ -282,6 +286,10 @@ player.addEventListener('seg', (e) => {
 player.addEventListener('words', (e) => { if (!player.audio || player.audio.paused) highlightAt(player.cur, player.t0); updateProgress(); void e; });
 player.addEventListener('tick', (e) => {
   highlightAt(e.detail.i, e.detail.t);
+  if (R.curWord && R.curWord !== lastWordSent) {
+    lastWordSent = R.curWord;
+    hostEmit('word', { word: R.curWord.textContent, p: R.curPara, i: player.cur });
+  }
   const now = performance.now();
   if (now - lastUi > 250) { lastUi = now; updateProgress(); miniProgress(); mediaPosition(); }
 });
@@ -323,11 +331,17 @@ bus.addEventListener('marks', paintMarkLists);
 
 // ---------- Media Session ----------
 function mediaMeta() {
-  if (!('mediaSession' in navigator) || !R.doc) return;
-  const art = R.doc.cover ? [{ src: new URL(R.doc.cover, location.href).href, sizes: '600x900', type: 'image/jpeg' }]
+  if (!R.doc) return;
+  const artist = R.doc.author || kindLabel(R.doc.kind);
+  const artworkUrl = R.doc.cover ? new URL(R.doc.cover, location.href).href : null;
+  if (typeof player.setMeta === 'function') {
+    player.setMeta({ title: R.doc.title, artist, artworkUrl });
+  }
+  if (!('mediaSession' in navigator)) return;
+  const art = artworkUrl ? [{ src: artworkUrl, sizes: '600x900', type: 'image/jpeg' }]
     : [{ src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }];
   try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: R.doc.title, artist: R.doc.author || kindLabel(R.doc.kind),
+    navigator.mediaSession.metadata = new MediaMetadata({ title: R.doc.title, artist,
       album: R.chapters.length > 1 && R.chap >= 0 ? R.chapters[R.chap].title : 'Lorelei', artwork: art });
   } catch { /* unsupported */ }
   mediaPosition();

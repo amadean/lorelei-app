@@ -18,6 +18,7 @@ use super::kit::{BoxFuture, Kit, Plugin, Reply, Request};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 pub fn plugin() -> Plugin {
@@ -304,8 +305,7 @@ fn language_word(w: &str) -> Option<&'static str> {
         "tagalog" | "filipino" => "tl",
         "swahili" => "sw",
         "afrikaans" => "af",
-        "welsh" => "cy",
-        "irish" => "ga",
+        "gaelic" => "ga",
         _ => return None,
     })
 }
@@ -321,9 +321,11 @@ fn word_kind(w: &str) -> (Option<&'static str>, Option<&'static str>) {
         "british" | "britain" | "england" | "english-accent" => (Some("british"), None),
         "american" | "america" => (Some("american"), None),
         "australian" | "aussie" => (Some("australian"), None),
+        "irish" | "ireland" => (Some("irish"), None),
         "scottish" | "scotland" => (Some("scottish"), None),
         "canadian" | "canada" => (Some("canadian"), None),
         "indian" | "india" => (Some("indian"), None),
+        "welsh" | "wales" => (Some("welsh"), None),
         "calm" | "relaxed" | "soothing" | "gentle" => (None, Some("calm")),
         "serious" | "grave" | "solemn" => (None, Some("serious")),
         "warm" | "friendly" | "kind" => (None, Some("warm")),
@@ -512,13 +514,16 @@ fn query_plans(hints: &Value) -> Vec<Vec<(String, String)>> {
     plans
 }
 
-fn http() -> reqwest::Client {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(25))
-        .connect_timeout(Duration::from_secs(10))
-        .user_agent("lorelei/0.1")
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new())
+fn http() -> &'static reqwest::Client {
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(25))
+            .connect_timeout(Duration::from_secs(10))
+            .user_agent("lorelei/0.1")
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    });
+    &CLIENT
 }
 
 fn fish_base(kit: &Kit) -> String {
@@ -999,6 +1004,9 @@ async fn design(
         hints["styles"] = json!(styles);
     }
 
+    if kit.fish_key().is_none() {
+        return Err((503, "No Fish Audio key is configured.".to_string()));
+    }
     let found = gather(kit, query_plans(&hints)).await;
     if found.is_empty() {
         return Err((502, "Fish Audio is not listing any voices right now.".to_string()));
@@ -1153,8 +1161,18 @@ async fn refine_route(kit: &Kit, body: &Value) -> Reply {
     let disliked = string_list(body.get("disliked"));
     let liked_tags = tags_of(kit, &liked).await;
     let disliked_tags = tags_of(kit, &disliked).await;
-    let avoid: Vec<String> = disliked_tags.iter().filter(|t| !liked_tags.contains(t)).take(3).cloned().collect();
-    let boost: Vec<String> = liked_tags.iter().filter(|t| !avoid.contains(t)).take(4).cloned().collect();
+    let avoid: Vec<String> = disliked_tags
+        .iter()
+        .map(|t| safe_word(&json!(t)))
+        .filter(|t| !t.is_empty() && !liked_tags.contains(t))
+        .take(3)
+        .collect();
+    let boost: Vec<String> = liked_tags
+        .iter()
+        .map(|t| safe_word(&json!(t)))
+        .filter(|t| !t.is_empty() && !avoid.contains(t))
+        .take(4)
+        .collect();
     let base = cached(kit, &cache_key(&prompt, &language));
     let base_pair = base.as_ref().and_then(|b| {
         b.get("hints").map(|h| {
@@ -1189,7 +1207,9 @@ async fn preview(kit: &Kit, body: &Value) -> Reply {
     if !path.is_file() {
         match kit.synthesize(&text, voice, &crate::core::fish::SynthOptions::default()).await {
             Ok((audio, _)) => {
-                if let Err(e) = std::fs::write(&path, &audio) {
+                let tmp = dir.join(format!("{key}.{}.part", std::process::id()));
+                if let Err(e) = std::fs::write(&tmp, &audio).and_then(|_| std::fs::rename(&tmp, &path)) {
+                    let _ = std::fs::remove_file(&tmp);
                     return Reply::err(500, format!("Could not save the preview ({e})."));
                 }
             }

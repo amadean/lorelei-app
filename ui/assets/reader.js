@@ -168,9 +168,18 @@ export function setCurrent(i, { instant = false } = {}) {
   const p = s.para;
   if (chapterOfPara(p) !== R.chap) { renderChapter(chapterOfPara(p)); if (R.active) window.scrollTo({ top: 0 }); }
   if (p !== R.curPara) {
-    const old = R.els.get(R.curPara); if (old) old.classList.remove('is-current');
+    const prev = R.curPara;
+    const old = R.els.get(prev); if (old) old.classList.remove('is-current');
     R.curPara = p;
-    for (const [q, el] of R.els) el.classList.toggle('is-done', q < p);
+    if (prev >= 0 && R.els.has(prev)) {
+      const lo = Math.min(prev, p), hi = Math.max(prev, p);
+      for (let q = lo; q <= hi; q++) {
+        const qEl = R.els.get(q);
+        if (qEl) qEl.classList.toggle('is-done', q < p);
+      }
+    } else {
+      for (const [q, qEl] of R.els) qEl.classList.toggle('is-done', q < p);
+    }
     const el = R.els.get(p);
     if (el) { el.classList.add('is-current'); followEl(el, false, instant); }
     if (R.curWord && (!el || !el.contains(R.curWord))) { R.curWord.classList.remove('is-now'); R.curWord = null; }
@@ -186,6 +195,7 @@ export function setWord(span) {
   if (top !== R.lineTop) { R.lineTop = top; followEl(span); }
 }
 export function highlightAt(i, t) {
+  if (!player.words) return;
   const k = player.wordAt(t); if (k < 0) return;
   const w = player.words[k], seg = R.segs[i];
   const W = seg && R.words.get(seg.para); if (!W) return;

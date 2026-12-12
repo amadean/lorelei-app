@@ -71,7 +71,8 @@ export const enc = encodeURIComponent;
 // ---------- formatting ----------
 export const KIND = {
   epub: ['Book', 'book'], pdf: ['PDF', 'file'], docx: ['Document', 'file'], txt: ['Text', 'file'], md: ['Text', 'file'],
-  html: ['Web page', 'link'], url: ['Article', 'link'], image: ['Image', 'file'], paste: ['Note', 'paste'], podcast: ['Conversation', 'chat'],
+  html: ['Web page', 'link'], url: ['Article', 'link'], image: ['Image', 'file'], paste: ['Note', 'paste'],
+  podcast: ['Conversation', 'chat'], audiobook: ['Audiobook', 'headphones'],
 };
 export const kindLabel = (k) => (KIND[k] || ['Document'])[0];
 export const kindIcon = (k) => (KIND[k] || ['', 'file'])[1];
@@ -114,7 +115,7 @@ export const langName = (code) => LANG[String(code || '').toLowerCase()] || Stri
 // ---------- covers ----------
 const HUES = {
   epub: '#1D5C4B', pdf: '#5E5436', docx: '#33546B', txt: '#4D6658', md: '#4D6658', html: '#2F6670',
-  url: '#2F6670', image: '#5B5266', paste: '#466B55', podcast: '#173F35', gutenberg: '#3F5A4C',
+  url: '#2F6670', image: '#5B5266', paste: '#466B55', podcast: '#173F35', audiobook: '#274A5A', gutenberg: '#3F5A4C',
 };
 // public-domain shelf: cloth-binding hues drawn from the river palette
 const SHELF = ['#1D5C4B', '#2F6670', '#33546B', '#5E5436', '#466B55', '#5B5266', '#6B4F3F', '#3F5A4C', '#274A5A'];

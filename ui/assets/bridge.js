@@ -80,6 +80,10 @@ function fixString(value) {
   return file ? convertFileSrc(file) : value;
 }
 
+// Large arrays of plain data (word timings, paragraphs, chapters, bookmarks) never hold
+// file URLs; skipping them avoids walking tens of thousands of objects on every doc load.
+const SKIP_URL_KEYS = new Set(['words', 'paras', 'chapters', 'bookmarks']);
+
 // Walk the response once and rewrite the file URLs in place (a document with 3000
 // segments is a few hundred KB; this is far cheaper than a second round trip).
 function fixUrls(value) {
@@ -94,7 +98,12 @@ function fixUrls(value) {
   }
   if (value && typeof value === 'object') {
     for (const key of Object.keys(value)) {
+      if (SKIP_URL_KEYS.has(key)) continue;
       const v = value[key];
+      if (key === 'segments' && Array.isArray(v) && v.length > 0) {
+        const first = v[0];
+        if (first && typeof first === 'object' && 'para' in first && !('audio' in first) && !('url' in first)) continue;
+      }
       if (typeof v === 'string') value[key] = fixString(v);
       else if (v && typeof v === 'object') fixUrls(v);
     }
@@ -238,6 +247,7 @@ function addSettingsSection() {
         box.querySelector('#fishKeyBtn').addEventListener('click', async () => {
           const { showOnboarding } = await import('./onboarding.js');
           await showOnboarding({ replacing: true });
+          await paintFish();
         });
 
         const base = box.querySelector('#aiBase');
@@ -277,12 +287,15 @@ function addSettingsSection() {
 
 // "Save the MP3" in the export sheet: the file is already on disk, so hand it to the
 // system's own player instead of navigating the web view to an asset:// URL.
+// Only intercept asset-protocol links; leave blob: and data: downloads alone.
 function watchExportLinks() {
   document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
     if (!a || !a.href) return;
-    const path = decodeURIComponent(String(a.href).replace(/^.*localhost\//, ''));
-    if (!path || path === a.href) return;
+    const href = String(a.href);
+    if (!/^(?:asset:\/\/localhost\/|https?:\/\/asset\.localhost\/)/i.test(href)) return;
+    const path = decodeURIComponent(href.replace(/^(?:asset:\/\/localhost\/|https?:\/\/asset\.localhost\/)/i, ''));
+    if (!path) return;
     e.preventDefault();
     invoke('open_export', { path }).catch((err) => {
       console.warn('export open failed', err); // eslint-disable-line no-console

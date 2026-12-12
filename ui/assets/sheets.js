@@ -194,9 +194,10 @@ async function startExport() {
     X.job = job;
     const j = await pollJob(job, paint);
     X.job = null;
-    if (j.status === 'done' && j.result && String(j.result).startsWith('/')) {
+    const res = j.result ? String(j.result) : '';
+    if (j.status === 'done' && /^(?:\/|asset:|https?:\/\/asset\.localhost\/)/i.test(res)) {
       const a = $('#exportLink');
-      a.href = j.result; a.setAttribute('download', String(j.result).split('/').pop());
+      a.href = res; a.setAttribute('download', decodeURIComponent(res).split(/[\\/]/).pop() || 'export.mp3');
       a.hidden = false; $('#exportGo').hidden = true;
       if (!$('#exportSheet').open) toast('Your MP3 is ready', { action: 'Save', onAction: () => a.click(), ms: 10000 });
     } else $('#exportGo').disabled = false;

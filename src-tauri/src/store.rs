@@ -137,7 +137,12 @@ impl Store {
         let conn = Connection::open(dir.join("lorelei.db"))?;
         conn.busy_timeout(std::time::Duration::from_millis(15_000))?;
         let _: String = conn.query_row("pragma journal_mode=wal", [], |r| r.get(0))?;
-        conn.execute_batch("pragma foreign_keys=on;")?;
+        conn.execute_batch(
+            "pragma synchronous=normal;\
+             pragma temp_store=memory;\
+             pragma cache_size=-16000;\
+             pragma foreign_keys=on;",
+        )?;
         conn.execute_batch(SCHEMA)?;
         Ok(Store { dir, conn: Mutex::new(conn) })
     }
@@ -231,6 +236,28 @@ impl Store {
         let mut body: Body = serde_json::from_str(&raw)?;
         body.doc = Some(doc_id.to_string()); // lets the engine apply this book's own pronunciations
         Ok(Some(body))
+    }
+
+    /// Replace an existing document's body without touching `docs` metadata or firing
+    /// `ON DELETE CASCADE` on `progress` and `bookmarks` (unlike `INSERT OR REPLACE`).
+    pub fn update_doc_body(&self, doc_id: &str, body: &Body) -> Result<()> {
+        let p = self.body_path(doc_id);
+        let tmp = self.docs_dir().join(format!("{doc_id}.tmp"));
+        let mut clean = body.clone();
+        clean.doc = None;
+        fs::write(&tmp, serde_json::to_string(&clean)?)?;
+        fs::rename(&tmp, &p)?;
+        let updated = self.tx(|c| {
+            let n = c.execute(
+                "update docs set chars = ?, minutes = ?, seg_count = ? where id = ?",
+                params![clean.chars as i64, clean.minutes, clean.segments.len() as i64, doc_id],
+            )?;
+            Ok(n)
+        })?;
+        if updated == 0 {
+            anyhow::bail!("No such document.");
+        }
+        Ok(())
     }
 
     fn doc_dict(r: &Row<'_>) -> rusqlite::Result<Value> {
@@ -435,6 +462,43 @@ impl Store {
         Ok(CachedAudio { key: key.to_string(), file: name, words: words.to_vec(), duration, model: model.to_string(), voice: voice.to_string() })
     }
 
+    /// Batch-check which cache keys exist in SQLite and still have their MP3 file on disk.
+    pub fn existing_audio_keys(&self, keys: &[String]) -> Result<std::collections::HashSet<String>> {
+        let mut found = std::collections::HashSet::new();
+        if keys.is_empty() {
+            return Ok(found);
+        }
+        let mut vanished: Vec<String> = Vec::new();
+        let audio_dir = self.audio_dir();
+        {
+            let conn = self.lock();
+            for chunk in keys.chunks(400) {
+                let placeholders = vec!["?"; chunk.len()].join(",");
+                let sql = format!("select key, file from audio where key in ({placeholders})");
+                let mut stmt = conn.prepare(&sql)?;
+                let params: Vec<&dyn rusqlite::ToSql> = chunk.iter().map(|k| k as &dyn rusqlite::ToSql).collect();
+                let rows = stmt.query_map(params.as_slice(), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+                for row in rows {
+                    let (k, file) = row?;
+                    if audio_dir.join(&file).exists() {
+                        found.insert(k);
+                    } else {
+                        vanished.push(k);
+                    }
+                }
+            }
+        }
+        if !vanished.is_empty() {
+            let _ = self.tx(|c| {
+                for k in &vanished {
+                    c.execute("delete from audio where key = ?", params![k])?;
+                }
+                Ok(())
+            });
+        }
+        Ok(found)
+    }
+
     pub fn audio_stats(&self) -> Result<Value> {
         let conn = self.lock();
         let (n, chars, secs): (i64, i64, f64) = conn.query_row(
@@ -618,7 +682,23 @@ impl Store {
     }
 
     pub fn job(&self, job_id: &str) -> Result<Option<JobRow>> {
-        Ok(self.jobs(None)?.into_iter().find(|j| j.id == job_id))
+        let conn = self.lock();
+        let row = conn
+            .query_row("select * from jobs where id = ?1", params![job_id], |r| {
+                Ok(JobRow {
+                    id: r.get("id")?,
+                    doc: r.get("doc")?,
+                    kind: r.get("kind")?,
+                    status: r.get("status")?,
+                    detail: r.get::<_, Option<String>>("detail")?.unwrap_or_default(),
+                    progress: r.get::<_, Option<f64>>("progress")?.unwrap_or(0.0),
+                    result: r.get::<_, Option<String>>("result")?.unwrap_or_default(),
+                    created: r.get("created")?,
+                    updated: r.get("updated")?,
+                })
+            })
+            .optional()?;
+        Ok(row)
     }
 }
 
@@ -809,5 +889,43 @@ mod tests {
         for (voice, spoken, params, want) in cases {
             assert_eq!(audio_key(voice, spoken, params), want, "{spoken}");
         }
+    }
+
+    #[test]
+    fn update_doc_body_preserves_progress_bookmarks_and_cover() {
+        let (_d, s) = store();
+        let b1 = body("Hello there.");
+        let meta = DocMeta {
+            title: "Book".into(),
+            kind: "epub".into(),
+            cover: "book-1.jpg".into(),
+            ..Default::default()
+        };
+        s.save_doc("book-1", &meta, &b1).unwrap();
+        s.set_progress("book-1", 0, 1.25).unwrap();
+        let bid = s.add_bookmark("book-1", 0, 0, "keep me").unwrap();
+
+        let b2 = body("Hello there. A brand new second sentence.");
+        s.update_doc_body("book-1", &b2).unwrap();
+
+        let row = s.doc_row("book-1").unwrap().unwrap();
+        assert_eq!(row["cover"], "/covers/book-1.jpg");
+        assert_eq!(row["position"]["t"], 1.25);
+        assert!(row["opened"].as_f64().is_some());
+        let marks = s.bookmarks("book-1").unwrap();
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].id, bid);
+        assert_eq!(row["chars"], b2.chars as i64);
+    }
+
+    #[test]
+    fn job_lookup_finds_jobs_older_than_fifty() {
+        let (_d, s) = store();
+        s.put_job("j-oldest", None, "export", "done", "Ready", 1.0, "/exports/old.mp3").unwrap();
+        for i in 0..60 {
+            s.put_job(&format!("j-{i}"), None, "export", "done", "Ready", 1.0, "").unwrap();
+        }
+        let hit = s.job("j-oldest").unwrap().expect("older job must still be reachable");
+        assert_eq!(hit.result, "/exports/old.mp3");
     }
 }

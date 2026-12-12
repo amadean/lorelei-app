@@ -237,20 +237,30 @@ fn remove_item(kit: &Kit, doc: &str) -> Reply {
 }
 
 fn update_queue(kit: &Kit, body: &Value) -> Reply {
-    if let Some(v) = body.get("autoplay") {
-        if let Err(e) = set_autoplay(kit, truthy(v)) {
+    let ordered = if let Some(docs) = body.get("docs") {
+        let mut live = Vec::new();
+        for it in items(kit) {
+            match known(kit, &it.doc) {
+                Ok(Some(_)) => live.push(it),
+                Ok(None) => {}
+                Err(e) => return Reply::err(500, e),
+            }
+        }
+        match apply_order(&live, docs) {
+            Ok(o) => Some(o),
+            Err(e) => return Reply::err(400, e),
+        }
+    } else {
+        None
+    };
+    if let Some(ordered) = ordered {
+        if let Err(e) = save(kit, &ordered) {
             return Reply::err(500, e);
         }
     }
-    if let Some(docs) = body.get("docs") {
-        let list = items(kit);
-        match apply_order(&list, docs) {
-            Ok(ordered) => {
-                if let Err(e) = save(kit, &ordered) {
-                    return Reply::err(500, e);
-                }
-            }
-            Err(e) => return Reply::err(400, e),
+    if let Some(v) = body.get("autoplay") {
+        if let Err(e) = set_autoplay(kit, truthy(v)) {
+            return Reply::err(500, e);
         }
     }
     state_reply(kit, None)
@@ -258,18 +268,22 @@ fn update_queue(kit: &Kit, body: &Value) -> Reply {
 
 fn advance(kit: &Kit) -> Reply {
     let mut list = items(kit);
-    if list.is_empty() {
-        return state_reply(kit, Some(("item", Value::Null)));
+    let mut popped: Option<(QueueItem, Value)> = None;
+    while !list.is_empty() {
+        let head = list.remove(0);
+        match known(kit, &head.doc) {
+            Ok(Some(meta)) => {
+                popped = Some((head, meta));
+                break;
+            }
+            Ok(None) => continue,
+            Err(e) => return Reply::err(500, e),
+        }
     }
-    let head = list.remove(0);
     if let Err(e) = save(kit, &list) {
         return Reply::err(500, e);
     }
-    let meta = match known(kit, &head.doc) {
-        Ok(m) => m,
-        Err(e) => return Reply::err(500, e),
-    };
-    let item = meta.as_ref().map(|m| row(&head, Some(m))).unwrap_or(Value::Null);
+    let item = popped.map(|(head, meta)| row(&head, Some(&meta))).unwrap_or(Value::Null);
     state_reply(kit, Some(("item", item)))
 }
 
@@ -292,7 +306,7 @@ fn subtitle_re() -> &'static Regex {
 
 fn clean_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new("[^a-z0-9]+").unwrap())
+    R.get_or_init(|| Regex::new(r"[^\p{L}\p{N}]+").unwrap())
 }
 
 fn query_re() -> &'static Regex {
@@ -329,9 +343,16 @@ fn alias(marker: &str) -> String {
     .to_string()
 }
 
+fn roman_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$").unwrap()
+    })
+}
+
 fn roman(text: &str) -> Option<i64> {
     let t = text.to_lowercase();
-    if t.is_empty() {
+    if t.is_empty() || !roman_re().is_match(&t) {
         return None;
     }
     let value = |ch: char| -> Option<i64> {
@@ -782,5 +803,24 @@ mod tests {
         let (_, r) = call(&kit, "GET", &format!("queue/next-part/{p2}"), json!(null)).await;
         assert!(r["next"].is_null());
         assert_eq!(call(&kit, "GET", "queue/next-part/nope", json!(null)).await.0, 404);
+    }
+
+    #[tokio::test]
+    async fn advance_skips_deleted_head_and_roman_rejects_malformed() {
+        let (_dir, kit) = kit();
+        let a = add_doc(&kit, "First");
+        let b = add_doc(&kit, "Second");
+        call(&kit, "POST", "queue", json!({ "doc": a, "position": "end" })).await;
+        call(&kit, "POST", "queue", json!({ "doc": b, "position": "end" })).await;
+        kit.store().delete_doc(&a).unwrap();
+        let (st, r) = call(&kit, "POST", "queue/advance", json!(null)).await;
+        assert_eq!(st, 200);
+        assert_eq!(r["item"]["doc"], b);
+
+        assert_eq!(roman("IV"), Some(4));
+        assert_eq!(roman("XIV"), Some(14));
+        for bad in ["IC", "IM", "VX", "IIX", "XXXX", "VV"] {
+            assert_eq!(roman(bad), None, "malformed roman numeral accepted: {bad}");
+        }
     }
 }

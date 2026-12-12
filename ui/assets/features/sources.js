@@ -275,11 +275,18 @@ async function renderSupported(box) {
       }
       openImport(s.example);
     });
+    const exLink = H('a', { class: 'small src-ex', href: s.example, target: '_blank', rel: 'noopener noreferrer', text: short(s.example) });
+    if (window.LoreleiBridge && typeof window.LoreleiBridge.openExternal === 'function') {
+      exLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.LoreleiBridge.openExternal(s.example).catch(() => {});
+      });
+    }
     rows.append(H('div', { class: 'src-row', dataset: { source: s.id } },
       H('div', { class: 'src-main' },
         H('p', { class: 'src-name' }, s.name, s.blocked ? H('span', { class: 'src-flag', text: 'Blocked from this server' }) : null),
         H('p', { class: 'small muted src-note', text: s.note }),
-        H('a', { class: 'small src-ex', href: s.example, target: '_blank', rel: 'noopener noreferrer', text: short(s.example) }),
+        exLink,
         s.id === 'substack' && s.detail ? H('p', { class: 'small muted src-note', text: s.detail }) : null),
       H('div', { class: 'src-actions' }, use)));
   }

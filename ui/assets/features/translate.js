@@ -215,7 +215,7 @@ export default function init(host) {
 
   // ---------------------------------------------------------------- slots
   host.add('docActions', {
-    id: 'translate-listen', label: 'Listen in another language', order: 40, icon: 'globe',
+    id: 'translate-listen', label: 'Listen in another language', order: 40, icon: 'globe2',
     sub: 'A translated copy with a native voice', when: ({ doc }) => !!doc,
     run: ({ doc }) => { openSheetFor(doc); },
   });

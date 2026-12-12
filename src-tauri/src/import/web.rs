@@ -11,8 +11,14 @@ use scraper::{ElementRef, Html};
 use url::Url;
 
 use super::epub::from_epub;
-use super::html::{blocks_to_chapters, br_paragraph_blocks, from_html, html_blocks, DropRules};
+use super::html::{
+    blocks_to_chapters, br_paragraph_blocks_doc, element_blocks, from_html, html_blocks_doc, DropRules,
+};
 use super::model::{Block, BlockKind, Chapter, Doc, DocKind, ImportError, ImportResult};
+use super::net::{
+    check_url, check_url_dns, is_host_or_sub, read_bytes_limited, read_text_limited, safe_redirect_policy,
+    MAX_BOOK_BYTES, MAX_WEB_BYTES,
+};
 
 fn text_chars(blocks: &[Block]) -> usize {
     blocks.iter().map(|b| b.text.chars().count()).sum()
@@ -28,7 +34,7 @@ const POLITE_HOSTS: &[&str] = &["wikipedia.org", "wikimedia.org", "wiktionary.or
 
 static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::limited(10))
+        .redirect(safe_redirect_policy())
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .expect("http client")
@@ -36,7 +42,7 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
 
 pub(crate) fn user_agent(url: &str) -> &'static str {
     let host = Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.to_lowercase())).unwrap_or_default();
-    if POLITE_HOSTS.iter().any(|p| host.ends_with(p)) {
+    if POLITE_HOSTS.iter().any(|p| is_host_or_sub(&host, p)) {
         BOT_UA
     } else {
         UA
@@ -44,8 +50,10 @@ pub(crate) fn user_agent(url: &str) -> &'static str {
 }
 
 pub(crate) async fn fetch(url: &str) -> ImportResult<reqwest::Response> {
+    let parsed = check_url(url).map_err(ImportError::new)?;
+    check_url_dns(&parsed).await.map_err(ImportError::new)?;
     let response = CLIENT
-        .get(url)
+        .get(parsed)
         .header(reqwest::header::USER_AGENT, user_agent(url))
         .header(reqwest::header::ACCEPT_LANGUAGE, "en")
         .send()
@@ -75,11 +83,13 @@ pub async fn from_x(url: &str) -> ImportResult<Doc> {
     let parsed = Url::parse(url).map_err(|_| ImportError::new("That link has no post id."))?;
     let caps = X_STATUS.captures(parsed.path()).ok_or_else(|| ImportError::new("That X link has no post id."))?;
     let user = caps[1].to_string();
+    if user.is_empty() || user == "." || user == ".." || !user.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(ImportError::new("That X link has no valid account name."));
+    }
     let sid = caps[2].to_string();
     let response = fetch(&format!("https://api.fxtwitter.com/{user}/status/{sid}")).await?;
-    let body: serde_json::Value = response
-        .json()
-        .await
+    let raw_json = read_text_limited(response, MAX_WEB_BYTES).await.map_err(ImportError::new)?;
+    let body: serde_json::Value = serde_json::from_str(&raw_json)
         .map_err(|_| ImportError::new("That post has no text to read."))?;
     let tweet = body.get("tweet").cloned().unwrap_or(serde_json::Value::Null);
     let author = tweet
@@ -95,7 +105,10 @@ pub async fn from_x(url: &str) -> ImportResult<Doc> {
         if let Some(blocks) = content.get("blocks").and_then(|b| b.as_array()) {
             for blk in blocks {
                 if let Some(text) = blk.get("text").and_then(|t| t.as_str()) {
-                    paras.push(clean(text));
+                    let c = clean(text);
+                    if !c.is_empty() {
+                        paras.push(c);
+                    }
                 }
             }
         }
@@ -105,13 +118,19 @@ pub async fn from_x(url: &str) -> ImportResult<Doc> {
     from_text.extend(paras);
     let mut paras = from_text;
     if let Some(quote) = tweet.get("quote") {
-        if let Some(qtext) = quote.get("text").and_then(|t| t.as_str()) {
+        if let Some(qtext) = quote.get("text").and_then(|t| t.as_str()).map(clean).filter(|s| !s.is_empty()) {
             let qauthor = quote
                 .get("author")
                 .and_then(|a| a.get("name"))
                 .and_then(|n| n.as_str())
-                .unwrap_or("");
-            paras.push(clean(&format!("Quoting {qauthor}: {qtext}")));
+                .map(clean)
+                .unwrap_or_default();
+            let line = if qauthor.is_empty() {
+                format!("Quote: {qtext}")
+            } else {
+                format!("Quoting {qauthor}: {qtext}")
+            };
+            paras.push(line);
         }
     }
     if paras.is_empty() {
@@ -137,7 +156,10 @@ static PARA_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n\s*\n").unw
 // ---------------------------------------------------------------- tidy pass
 
 static TIDY_SUP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)<sup>.*?</sup>").unwrap());
-static TIDY_TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"</?\w+[^>]*>").unwrap());
+// Match genuine HTML tags without eating prose/math comparisons like `a <b and c> d`.
+static TIDY_TAG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"</?(?:p|br|div|span|a|em|strong|b|i|u|sub|sup|small|code|pre|img|hr|h[1-6]|ul|ol|li|table|tr|td|th|blockquote|figure|figcaption|section|article|aside|header|footer|nav|font|mark|cite|abbr|time|del|ins)(?:\s+[A-Za-z_:][A-Za-z0-9:._-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))*\s*/?>"#).unwrap()
+});
 static TIDY_IPA_BRACKET: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[[^\]]*[ːəɪʊʁɐɛɔæʃʒθðŋ][^\]]*\]").unwrap());
 static TIDY_IPA_SLASH: LazyLock<Regex> =
@@ -200,36 +222,57 @@ static AUTHOR_JUNK: LazyLock<Regex> =
 
 // ---------------------------------------------------------------- article body
 
-/// Readability-style main content: the element carrying the most paragraph text.
-fn main_content_html(html: &str) -> Option<String> {
-    let soup = Html::parse_document(html);
-    let mut best: Option<(usize, String)> = None;
+static P_SEL: LazyLock<scraper::Selector> = LazyLock::new(|| scraper::Selector::parse("p").expect("selector"));
+static TITLE_SEL: LazyLock<scraper::Selector> = LazyLock::new(|| scraper::Selector::parse("title").expect("selector"));
+static AUTHOR_SEL: LazyLock<scraper::Selector> =
+    LazyLock::new(|| scraper::Selector::parse("meta[name=author], meta[property='og:site_name']").expect("selector"));
+
+/// Readability-style main content: the most specific semantic/paragraph container carrying
+/// at least 200 chars of paragraph text (excluding `<body>` so `<article>`/`<main>` win).
+fn main_content_blocks(soup: &Html, rules: &DropRules) -> Vec<Block> {
+    let mut best: Option<(u8, usize, ego_tree::NodeRef<'_, scraper::Node>)> = None;
     for node in soup.tree.root().descendants() {
         let Some(el) = ElementRef::wrap(node) else { continue };
-        if !matches!(el.value().name(), "article" | "main" | "div" | "section" | "body") {
+        let name = el.value().name();
+        let rank: u8 = match name {
+            "article" => 2,
+            "main" => 2,
+            "section" | "div" => 1,
+            _ => continue,
+        };
+        if rules.drops_element(&el) {
             continue;
         }
         let mut total = 0usize;
-        for p in el.select(&scraper::Selector::parse("p").expect("selector")) {
-            total += p.text().collect::<String>().chars().count();
+        for p in el.select(&P_SEL) {
+            total += p.text().map(|s| s.chars().count()).sum::<usize>();
         }
-        if best.as_ref().map(|(len, _)| total > *len).unwrap_or(true) && total > 0 {
-            best = Some((total, el.html()));
+        if total < 200 {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            // Prefer semantic `<article>`/`<main>` over wrapper `<div>`s, and among equal
+            // ranks prefer the deeper/tighter container that retains >= 85% of the text.
+            Some((br, blen, _)) => {
+                (rank > br && total * 100 >= blen * 60)
+                    || (rank == br && total > blen)
+                    || (rank == br && total * 100 >= blen * 85)
+            }
+        };
+        if better {
+            best = Some((rank, total, node));
         }
     }
-    best.filter(|(len, _)| *len >= 200).map(|(_, html)| html)
+    best.map(|(_, _, node)| element_blocks(&node, rules)).unwrap_or_default()
 }
 
-fn page_title(html: &str) -> String {
-    let soup = Html::parse_document(html);
-    let sel = scraper::Selector::parse("title").expect("selector");
-    soup.select(&sel).next().map(|e| clean(&e.text().collect::<String>())).unwrap_or_default()
+fn page_title_doc(soup: &Html) -> String {
+    soup.select(&TITLE_SEL).next().map(|e| clean(&e.text().collect::<String>())).unwrap_or_default()
 }
 
-fn meta_author(html: &str) -> String {
-    let soup = Html::parse_document(html);
-    let sel = scraper::Selector::parse("meta[name=author], meta[property='og:site_name']").expect("selector");
-    soup.select(&sel)
+fn meta_author_doc(soup: &Html) -> String {
+    soup.select(&AUTHOR_SEL)
         .filter_map(|e| e.value().attr("content").map(|c| clean(c)))
         .find(|c| !c.is_empty())
         .unwrap_or_default()
@@ -242,9 +285,9 @@ pub async fn from_url(url: &str) -> ImportResult<Doc> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         url = format!("https://{url}");
     }
-    let parsed = Url::parse(&url).map_err(|_| ImportError::new("That link is not a valid address."))?;
+    let parsed = check_url(&url).map_err(ImportError::new)?;
     let host = parsed.host_str().unwrap_or("").to_lowercase();
-    if host.ends_with("x.com") || host.ends_with("twitter.com") {
+    if is_host_or_sub(&host, "x.com") || is_host_or_sub(&host, "twitter.com") {
         return from_x(&url).await;
     }
 
@@ -254,35 +297,35 @@ pub async fn from_url(url: &str) -> ImportResult<Doc> {
     let lower_name = name.to_lowercase();
 
     let mut doc = if ctype.contains("pdf") || lower_name.ends_with(".pdf") {
-        let bytes = response.bytes().await.map_err(|e| ImportError::new(format!("That link could not be read ({}).", e.without_url())))?;
+        let bytes = read_bytes_limited(response, MAX_BOOK_BYTES).await.map_err(ImportError::new)?;
         from_pdf(&bytes, &name)?
     } else if ctype.contains("epub") || lower_name.ends_with(".epub") {
-        let bytes = response.bytes().await.map_err(|e| ImportError::new(format!("That link could not be read ({}).", e.without_url())))?;
+        let bytes = read_bytes_limited(response, MAX_BOOK_BYTES).await.map_err(ImportError::new)?;
         from_epub(&bytes, &name)?
     } else if ctype.starts_with("text/plain") {
-        let text = response.text().await.unwrap_or_default();
+        let text = read_text_limited(response, MAX_WEB_BYTES).await.map_err(ImportError::new)?;
         from_text(&text, &name, "txt")?
     } else {
-        let html = response.text().await.unwrap_or_default();
+        let raw_bytes = read_bytes_limited(response, MAX_WEB_BYTES).await.map_err(ImportError::new)?;
+        let html = super::html::decode_html(&raw_bytes);
+        let soup = Html::parse_document(&html);
         let title = {
-            let t = page_title(&html);
+            let t = page_title_doc(&soup);
             if t.is_empty() { host.clone() } else { t }
         };
-        let author = meta_author(&html);
+        let author = meta_author_doc(&soup);
         let author_or_host = if author.is_empty() { host.trim_start_matches("www.").to_string() } else { author.clone() };
+        let rules = DropRules::default();
 
-        // 1. readability-style main content (dense paragraph container)
-        let mut blocks = match main_content_html(&html) {
-            Some(fragment) => html_blocks(&fragment, &DropRules::default()),
-            None => Vec::new(),
-        };
+        // 1. readability-style main content (dense semantic/paragraph container, never raw <body>)
+        let mut blocks = main_content_blocks(&soup, &rules);
         // 2. the whole document read normally (headings, paragraphs, lists)
         if text_chars(&blocks) < 200 {
-            blocks = html_blocks(&html, &DropRules::default());
+            blocks = html_blocks_doc(&soup, &rules);
         }
         // 3. layout-table pages: split the densest container on blank lines
         if text_chars(&blocks) < 200 {
-            let br = br_paragraph_blocks(&html, &DropRules::default());
+            let br = br_paragraph_blocks_doc(&soup, &rules);
             if br.len() > 1 && text_chars(&br) > 200 {
                 blocks = br;
             }
@@ -311,4 +354,39 @@ pub fn from_markdown_url(md: &str, title: &str, source: &str) -> ImportResult<Do
     doc.source = source.to_string();
     tidy_web(&mut doc);
     Ok(doc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn main_content_prefers_article_over_body_chrome() {
+        let html = r#"<html><body>
+            <div class="sidebar"><p>Subscribe today for newsletters and site navigation links.</p></div>
+            <article>
+                <h1>The Harbor</h1>
+                <p>The lantern flickered along the wet stone pier while the tide crept inward across the pilings and the old wooden skiffs creaked gently against their mooring ropes in the dark.</p>
+                <p>No one had crossed the channel since October, yet a single bell rang three times from the headland as the mist began to lift over the outer breakwater.</p>
+            </article>
+        </body></html>"#;
+        let soup = Html::parse_document(html);
+        let blocks = main_content_blocks(&soup, &DropRules::default());
+        let joined: String = blocks.iter().map(|b| b.text.as_str()).collect::<Vec<_>>().join(" ");
+        assert!(joined.contains("The lantern flickered"));
+        assert!(!joined.contains("Subscribe today"), "sidebar leaked into article: {joined}");
+    }
+
+    #[test]
+    fn tidy_web_preserves_math_inequalities() {
+        let mut doc = Doc::new(
+            "Math",
+            DocKind::Url,
+            vec![Chapter::new("Math", vec![Block::p("When a <b and c> d, we write <em>true</em>.")])],
+        );
+        tidy_web(&mut doc);
+        let text = &doc.chapters[0].blocks[0].text;
+        assert!(text.contains("a <b and c> d"), "math expression was stripped: {text}");
+        assert!(!text.contains("<em>"), "HTML tag survived: {text}");
+    }
 }

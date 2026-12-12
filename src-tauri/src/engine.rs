@@ -153,10 +153,12 @@ impl Engine {
     }
 
     fn record_failure(&self, key: &str, msg: &str) {
-        self.failures
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key.to_string(), (now(), msg.chars().take(240).collect()));
+        let t = now();
+        let mut failures = self.failures.lock().unwrap_or_else(|e| e.into_inner());
+        if failures.len() > 128 {
+            failures.retain(|_, (at, _)| t - *at < FAILURE_TTL);
+        }
+        failures.insert(key.to_string(), (t, msg.chars().take(240).collect()));
     }
 
     fn is_inflight(&self, key: &str) -> bool {
@@ -165,6 +167,9 @@ impl Engine {
 
     fn lock_for(&self, key: &str) -> Arc<tokio::sync::Mutex<()>> {
         let mut locks = self.locks.lock().unwrap_or_else(|e| e.into_inner());
+        if locks.len() > 256 {
+            locks.retain(|_, v| Arc::strong_count(v) > 1);
+        }
         locks.entry(key.to_string()).or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))).clone()
     }
 
@@ -261,6 +266,40 @@ impl Engine {
         } else {
             "missing"
         }
+    }
+
+    /// Batch version of [`Engine::peek`] for `[start..end)`: loads the lexicon, presets,
+    /// SQLite cache membership, and inflight set once instead of per segment.
+    pub fn peek_range(&self, body: &Body, start: usize, end: usize, voice: &str, speakers: Option<&[String]>) -> Vec<&'static str> {
+        let end = end.min(body.segments.len());
+        if start >= end {
+            return Vec::new();
+        }
+        let lex = self.store.doc_lexicon(body.doc.as_deref()).unwrap_or_default();
+        let presets = self.store.presets().unwrap_or_default();
+        let mut keys = Vec::with_capacity(end - start);
+        for seg in &body.segments[start..end] {
+            let sp = self.spoken(seg, &lex);
+            let v = voice_for_seg(seg, voice, speakers);
+            let preset = match presets.get(&v) {
+                Some(Value::Object(m)) if !m.is_empty() => Some(m),
+                _ => None,
+            };
+            keys.push(audio_key(&v, &sp.text, preset));
+        }
+        let ready = self.store.existing_audio_keys(&keys).unwrap_or_default();
+        let inflight = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
+        keys.iter()
+            .map(|k| {
+                if ready.contains(k) {
+                    "ready"
+                } else if inflight.contains(k) {
+                    "pending"
+                } else {
+                    "missing"
+                }
+            })
+            .collect()
     }
 }
 

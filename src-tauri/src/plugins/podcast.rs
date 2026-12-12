@@ -39,34 +39,34 @@ fn cues() -> &'static HashSet<&'static str> {
     })
 }
 
-fn prompt_template() -> &'static str {
-    "You write the script for a short two-host audio conversation that explains a document to a listener.\n\n\
-Hosts:\n\
-- {a} (host 0): leads, frames the big picture, asks the questions a smart newcomer would ask.\n\
-- {b} (host 1): has read the document closely, explains with concrete specifics from it.\n\n\
-Rules:\n\
-- Ground every claim in the DOCUMENT below. Quote short phrases from it when useful. Never invent facts,\n  \
-numbers, names or results that are not in it. If the document does not say, the hosts say so.\n\
-- Sound like two people talking: short turns (1 to 3 sentences), natural reactions, one or two moments of\n  \
-disagreement or surprise, no lists, no headings, no stage directions in the text.\n\
-- Target length: about {words} spoken words in {turns} turns. Open with a hook, close with the one idea to keep.\n\
-- Language: {lang}.\n\
-- Output ONLY JSON: {\"title\": \"...\", \"turns\": [{\"host\": 0, \"cue\": \"curious\", \"text\": \"...\"}, ...]}\n  \
-\"cue\" is optional, one word from: {cues}.\n\n\
-DOCUMENT TITLE: {title}\n\
-DOCUMENT:\n\
-{body}\n"
+fn stage_dir_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"\[[^\]]*\]").unwrap())
 }
 
 fn parse_script(content: &str) -> Result<Value, String> {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"(?s)\{.*\}").unwrap());
-    let m = re.find(content).ok_or_else(|| "The model did not return a script.".to_string())?;
-    let data: Value = serde_json::from_str(m.as_str()).map_err(|e| e.to_string())?;
+    let data = super::kit::parse_json(content).or_else(|| {
+        static RE: OnceLock<Regex> = OnceLock::new();
+        let re = RE.get_or_init(|| Regex::new(r"(?s)\{.*\}").unwrap());
+        re.find(content).and_then(|m| serde_json::from_str::<Value>(m.as_str()).ok())
+    }).ok_or_else(|| "The model did not return a script.".to_string())?;
     let turns: Vec<Value> = data
         .get("turns")
         .and_then(|t| t.as_array())
-        .map(|a| a.iter().filter(|t| t.is_object() && !t.get("text").and_then(|x| x.as_str()).unwrap_or("").trim().is_empty()).cloned().collect())
+        .map(|a| {
+            a.iter()
+                .filter(|t| {
+                    if !t.is_object() {
+                        return false;
+                    }
+                    let raw = t.get("text").and_then(|x| x.as_str()).unwrap_or("");
+                    let collapsed = collapse_ws(raw);
+                    let cleaned = stage_dir_re().replace_all(&collapsed, "");
+                    !cleaned.trim().is_empty()
+                })
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
     if turns.len() < 4 {
         return Err("The script was too short.".to_string());
@@ -80,15 +80,29 @@ async fn write_script(kit: &Kit, body: &Body, title: &str, hosts: (&str, &str), 
     let turns = (words / 45).max(8);
     let mut cue_list: Vec<&str> = cues().iter().copied().collect();
     cue_list.sort();
-    let prompt = prompt_template()
-        .replace("{a}", hosts.0)
-        .replace("{b}", hosts.1)
-        .replace("{words}", &words.to_string())
-        .replace("{turns}", &turns.to_string())
-        .replace("{lang}", lang)
-        .replace("{cues}", &cue_list.join(", "))
-        .replace("{title}", title)
-        .replace("{body}", &kit.doc_text(body, 60000, true));
+    let doc_body = kit.doc_text(body, 60000, true);
+    // Single-pass assembly avoids chained `.replace()` injecting `{body}` into user titles/names.
+    let prompt = format!(
+        "You write the script for a short two-host audio conversation that explains a document to a listener.\n\n\
+Hosts:\n\
+- {} (host 0): leads, frames the big picture, asks the questions a smart newcomer would ask.\n\
+- {} (host 1): has read the document closely, explains with concrete specifics from it.\n\n\
+Rules:\n\
+- Ground every claim in the DOCUMENT below. Quote short phrases from it when useful. Never invent facts,\n  \
+numbers, names or results that are not in it. If the document does not say, the hosts say so.\n\
+- Sound like two people talking: short turns (1 to 3 sentences), natural reactions, one or two moments of\n  \
+disagreement or surprise, no lists, no headings, no stage directions in the text.\n\
+- Target length: about {words} spoken words in {turns} turns. Open with a hook, close with the one idea to keep.\n\
+- Language: {lang}.\n\
+- Output ONLY JSON: {{\"title\": \"...\", \"turns\": [{{\"host\": 0, \"cue\": \"curious\", \"text\": \"...\"}}, ...]}}\n  \
+\"cue\" is optional, one word from: {}.\n\n\
+DOCUMENT TITLE: {title}\n\
+DOCUMENT:\n\
+{doc_body}\n",
+        hosts.0,
+        hosts.1,
+        cue_list.join(", "),
+    );
     let messages = json!([{ "role": "user", "content": prompt }]);
     let mut last = String::new();
     for attempt in 0..2 {
@@ -111,7 +125,7 @@ fn script_to_doc(script: &Value, source_title: &str, hosts: (&str, &str)) -> Doc
             let cue = t.get("cue").and_then(|c| c.as_str()).unwrap_or("").trim().to_lowercase();
             let raw = t.get("text").and_then(|x| x.as_str()).unwrap_or("");
             let text = collapse_ws(raw);
-            let text = Regex::new(r"\[[^\]]*\]").unwrap().replace_all(&text, "").to_string();
+            let text = stage_dir_re().replace_all(&text, "").to_string();
             let text = collapse_ws(text.trim());
             if !text.is_empty() {
                 blocks.push(Block {
@@ -231,8 +245,17 @@ fn make(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
     if !kit.has_llm() {
         return Reply::err(409, NO_LLM);
     }
-    let minutes = body.get("minutes").and_then(|m| m.as_i64()).unwrap_or(8).clamp(2, 20);
-    let language = body.get("language").and_then(|l| l.as_str()).unwrap_or("English").to_string();
+    let minutes = body
+        .get("minutes")
+        .and_then(|m| m.as_i64().or_else(|| m.as_f64().map(|f| f.round() as i64)))
+        .unwrap_or(8)
+        .clamp(2, 20);
+    let raw_lang = body.get("language").and_then(|l| l.as_str()).unwrap_or("").trim();
+    let language: String = if raw_lang.is_empty() {
+        "English".to_string()
+    } else {
+        raw_lang.chars().take(40).collect()
+    };
     let hosts = choose_hosts(kit, body);
     let kit2 = kit.clone();
     let doc = doc_id.to_string();

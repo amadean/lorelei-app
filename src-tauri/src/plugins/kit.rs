@@ -19,8 +19,9 @@
 use crate::commands::{AiConfig, AppState};
 use crate::core::fish::{FishError, SynthOptions};
 use crate::core::segment::{self, Body};
-use crate::core::store::{DocMeta, Store};
+use crate::core::store::Store;
 use crate::import;
+use rusqlite::OptionalExtension;
 use serde_json::{json, Map, Value};
 use std::future::Future;
 use std::path::PathBuf;
@@ -143,36 +144,35 @@ impl Kit {
         crate::commands::store_doc_pub(&self.state, doc, extra).map_err(|(_, m)| m)
     }
 
-    /// Replace a document's body (e.g. Character Voices re-splitting dialogue into roles).
+    /// Replace a document's body (e.g. Character Voices re-splitting dialogue into roles)
+    /// without resetting metadata, progress, bookmarks or cover paths.
     pub fn update_doc_body(&self, doc_id: &str, body: &Body) -> Result<(), String> {
-        let meta = self.state.store.doc_row(doc_id).ok().flatten().ok_or("No such document.")?;
-        // `doc_row` serialises an absent cover/voice as JSON null; `DocMeta`'s string fields
-        // default on a missing key, not on null, so normalise nulls to empty strings first.
-        let mut meta = meta;
-        if let Some(obj) = meta.as_object_mut() {
-            for key in ["title", "author", "kind", "source", "cover", "voice"] {
-                if obj.get(key).map(|v| v.is_null()).unwrap_or(false) {
-                    obj.insert(key.to_string(), json!(""));
-                }
-            }
-        }
-        let dm: DocMeta = serde_json::from_value(meta).map_err(|e| e.to_string())?;
-        self.state.store.save_doc(doc_id, &dm, body).map_err(|e| e.to_string())
+        self.state.store.update_doc_body(doc_id, body).map_err(|e| e.to_string())
     }
 
-    /// Merge keys into a document's `extra` JSON (per-document plugin state lives here).
+    /// Merge keys into a document's `extra` JSON atomically (per-document plugin state lives here).
     pub fn set_doc_extra(&self, doc_id: &str, values: Map<String, Value>) -> Result<Value, String> {
-        let meta = self.state.store.doc_row(doc_id).ok().flatten().ok_or("No such document.")?;
-        let mut extra = meta.get("extra").and_then(|e| e.as_object()).cloned().unwrap_or_default();
-        for (k, v) in values {
-            extra.insert(k, v);
-        }
-        let raw = serde_json::to_string(&extra).map_err(|e| e.to_string())?;
         self.state
             .store
-            .tx(|c| c.execute("update docs set extra = ?1 where id = ?2", rusqlite::params![raw, doc_id]).map(|_| ()).map_err(Into::into))
-            .map_err(|e| e.to_string())?;
-        Ok(Value::Object(extra))
+            .tx(|c| {
+                let raw_opt: Option<String> = c
+                    .query_row("select extra from docs where id = ?1", rusqlite::params![doc_id], |r| r.get(0))
+                    .optional()?;
+                let Some(existing) = raw_opt else {
+                    anyhow::bail!("No such document.");
+                };
+                let mut extra = serde_json::from_str::<Value>(&existing)
+                    .ok()
+                    .and_then(|v| v.as_object().cloned())
+                    .unwrap_or_default();
+                for (k, v) in values {
+                    extra.insert(k, v);
+                }
+                let raw = serde_json::to_string(&extra)?;
+                c.execute("update docs set extra = ?1 where id = ?2", rusqlite::params![raw, doc_id])?;
+                Ok(Value::Object(extra))
+            })
+            .map_err(|e| e.to_string())
     }
 
     /// Re-run segmentation for a document built from blocks (see `segment::build`).
@@ -209,11 +209,7 @@ impl Kit {
         if json_mode {
             payload["response_format"] = json!({ "type": "json_object" });
         }
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(240))
-            .connect_timeout(std::time::Duration::from_secs(15))
-            .build()
-            .map_err(|e| LlmError(e.to_string()))?;
+        let client = &self.state.llm_http;
         let mut last = String::new();
         for attempt in 0..3u64 {
             let sent = client.post(format!("{base}/chat/completions")).bearer_auth(&key).json(&payload).send().await;
@@ -221,7 +217,9 @@ impl Kit {
                 Ok(r) => r,
                 Err(e) => {
                     last = if e.is_timeout() { "The AI model took too long to answer.".into() } else { "Could not reach the AI model.".into() };
-                    tokio::time::sleep(std::time::Duration::from_millis(1500 * (attempt + 1))).await;
+                    if attempt < 2 {
+                        tokio::time::sleep(std::time::Duration::from_millis(1500 * (attempt + 1))).await;
+                    }
                     continue;
                 }
             };
@@ -246,7 +244,9 @@ impl Kit {
                 continue;
             }
             if matches!(status, 429 | 500 | 502 | 503 | 504) {
-                tokio::time::sleep(std::time::Duration::from_millis(2000 * (attempt + 1))).await;
+                if attempt < 2 {
+                    tokio::time::sleep(std::time::Duration::from_millis(2000 * (attempt + 1))).await;
+                }
                 continue;
             }
             break;
@@ -310,7 +310,11 @@ impl Kit {
         let progress = Progress { store: store.clone(), job_id: job_id.clone(), doc: doc.clone(), kind: kind.to_string() };
         let (jid, k) = (job_id.clone(), kind.to_string());
         tauri::async_runtime::spawn(async move {
-            let result = work(progress).await;
+            let fut = std::panic::AssertUnwindSafe(work(progress));
+            let result = match futures::FutureExt::catch_unwind(fut).await {
+                Ok(r) => r,
+                Err(_) => Err("That task stopped unexpectedly.".to_string()),
+            };
             let _ = match result {
                 Ok(r) => store.put_job(&jid, doc.as_deref(), &k, "done", "Ready", 1.0, &r),
                 Err(e) => store.put_job(&jid, doc.as_deref(), &k, "error", &e.chars().take(300).collect::<String>(), 1.0, ""),
@@ -387,12 +391,22 @@ impl Progress {
 /// The first JSON object or array in a model answer (code fences tolerated).
 pub fn parse_json(text: &str) -> Option<Value> {
     let mut t = text.trim();
-    if t.starts_with("```") {
-        t = t.trim_matches('`');
-        t = t.split_once('\n').map(|(_, rest)| rest).unwrap_or(t);
+    if let Some(rest) = t.strip_prefix("```") {
+        let after_lang = rest.split_once('\n').map(|(_, r)| r).unwrap_or(rest);
+        t = after_lang.split_once("```").map(|(inner, _)| inner).unwrap_or(after_lang).trim();
     }
-    for (open, close) in [('{', '}'), ('[', ']')] {
-        if let (Some(a), Some(b)) = (t.find(open), t.rfind(close)) {
+    if let Ok(v) = serde_json::from_str::<Value>(t) {
+        if v.is_object() || v.is_array() {
+            return Some(v);
+        }
+    }
+    // Try whichever delimiter starts first so `[{"a": 1}]` parses as an array, not `{"a": 1}`.
+    let mut order = [('{', '}', t.find('{')), ('[', ']', t.find('['))];
+    order.sort_by_key(|(_, _, pos)| pos.unwrap_or(usize::MAX));
+    for (open, close, pos) in order {
+        let Some(a) = pos else { continue };
+        let _ = open;
+        if let Some(b) = t.rfind(close) {
             if b > a {
                 if let Ok(v) = serde_json::from_str::<Value>(&t[a..=b]) {
                     return Some(v);
@@ -411,6 +425,7 @@ mod tests {
     fn parse_json_finds_objects_arrays_and_fenced_answers() {
         assert_eq!(parse_json("sure: {\"a\": 1} done"), Some(json!({"a": 1})));
         assert_eq!(parse_json("```json\n[1, 2]\n```"), Some(json!([1, 2])));
+        assert_eq!(parse_json("```json\n[{\"a\": 1}]\n```\nHope this helps!"), Some(json!([{"a": 1}])));
         assert_eq!(parse_json("{\"nested\": {\"x\": [1]}}"), Some(json!({"nested": {"x": [1]}})));
         assert_eq!(parse_json("no json here"), None);
         assert_eq!(parse_json("{broken"), None);

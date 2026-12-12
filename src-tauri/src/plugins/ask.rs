@@ -15,9 +15,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-const INDEX_VERSION: u32 = 1;
+const INDEX_VERSION: u32 = 2;
 const TOP_K: usize = 7;
 const NEAR: usize = 4;
 const MAX_PASSAGES: usize = 12;
@@ -45,13 +45,22 @@ fn handle<'a>(kit: &'a Kit, req: Request<'a>) -> BoxFuture<'a, Reply> {
 
 // ---------------------------------------------------------------- text and terms
 
-fn word_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"[a-z0-9]+").unwrap())
+fn is_cjk(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x3040..=0x30FF // Hiragana / Katakana
+            | 0x3400..=0x4DBF // CJK Ext A
+            | 0x4E00..=0x9FFF // CJK Unified
+            | 0xAC00..=0xD7AF // Hangul Syllables
+            | 0xF900..=0xFAFF
+    )
 }
 
 fn stem(w: &str) -> String {
-    let n = w.chars().count();
+    if !w.is_ascii() {
+        return w.to_string();
+    }
+    let n = w.len();
     if n > 4 && w.ends_with("ies") {
         return format!("{}y", &w[..w.len() - 3]);
     }
@@ -65,7 +74,47 @@ fn stem(w: &str) -> String {
 }
 
 fn tokenize(text: &str) -> Vec<String> {
-    word_re().find_iter(&text.to_lowercase()).map(|m| stem(m.as_str())).collect()
+    let lower = text.to_lowercase();
+    let mut out: Vec<String> = Vec::new();
+    let mut word = String::new();
+    let mut cjk_run: Vec<char> = Vec::new();
+    let flush_word = |w: &mut String, out: &mut Vec<String>| {
+        if !w.is_empty() {
+            out.push(stem(w));
+            w.clear();
+        }
+    };
+    let flush_cjk = |run: &mut Vec<char>, out: &mut Vec<String>| {
+        if run.is_empty() {
+            return;
+        }
+        if run.len() == 1 {
+            out.push(run[0].to_string());
+        } else {
+            for pair in run.windows(2) {
+                let mut s = String::with_capacity(8);
+                s.push(pair[0]);
+                s.push(pair[1]);
+                out.push(s);
+            }
+        }
+        run.clear();
+    };
+    for ch in lower.chars() {
+        if is_cjk(ch) {
+            flush_word(&mut word, &mut out);
+            cjk_run.push(ch);
+        } else if ch.is_alphanumeric() {
+            flush_cjk(&mut cjk_run, &mut out);
+            word.push(ch);
+        } else {
+            flush_word(&mut word, &mut out);
+            flush_cjk(&mut cjk_run, &mut out);
+        }
+    }
+    flush_word(&mut word, &mut out);
+    flush_cjk(&mut cjk_run, &mut out);
+    out
 }
 
 fn stop_words() -> &'static HashSet<&'static str> {
@@ -497,6 +546,10 @@ fn speak_name(voice: &str, text: &str) -> String {
     format!("{}.mp3", &hex::encode(digest)[..24])
 }
 
+fn valid_voice(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 async fn speak(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
     let Some((meta, _)) = kit.doc(doc_id) else { return Reply::err(404, "No such document.") };
     let text: String = body
@@ -509,21 +562,28 @@ async fn speak(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
     if text.is_empty() {
         return Reply::err(400, "There is nothing to read out.");
     }
-    let voice = body
-        .get("voice")
-        .and_then(|v| v.as_str())
-        .filter(|v| !v.is_empty())
+    let req_voice = body.get("voice").and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty());
+    if let Some(v) = req_voice {
+        if !valid_voice(v) {
+            return Reply::err(400, "Bad voice id.");
+        }
+    }
+    let voice = req_voice
         .map(str::to_string)
         .or_else(|| meta.get("voice").and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(str::to_string))
         .unwrap_or_else(|| kit.default_voice());
     let name = speak_name(&voice, &text);
     let path = kit.feature_dir("ask").join(&name);
     let mut duration = 0.0_f64;
+    let mut cached = true;
     if !path.exists() {
+        cached = false;
         let clip: String = text.chars().take(1500).collect();
         match kit.synthesize(&clip, &voice, &Default::default()).await {
             Ok((audio, dur)) => {
-                if std::fs::write(&path, audio).is_err() {
+                let tmp = kit.feature_dir("ask").join(format!("{name}.{}.part", std::process::id()));
+                if std::fs::write(&tmp, audio).and_then(|_| std::fs::rename(&tmp, &path)).is_err() {
+                    let _ = std::fs::remove_file(&tmp);
                     return Reply::err(500, "The spoken answer could not be saved.");
                 }
                 duration = dur;
@@ -534,11 +594,13 @@ async fn speak(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
     Reply::ok(json!({
         "url": kit.file_url("ask", &name),
         "duration": (duration * 100.0).round() / 100.0,
-        "cached": duration == 0.0,
+        "cached": cached,
     }))
 }
 
 // ---------------------------------------------------------------- summaries
+
+static CACHE_LOCK: Mutex<()> = Mutex::new(());
 
 fn sum_path(kit: &Kit, doc_id: &str) -> std::path::PathBuf {
     kit.feature_dir("ask").join(format!("{doc_id}.summaries.json"))
@@ -553,6 +615,7 @@ fn sum_load(kit: &Kit, doc_id: &str) -> serde_json::Map<String, Value> {
 }
 
 fn sum_put(kit: &Kit, doc_id: &str, key: &str, summary: &str, scope: &str) {
+    let _guard = CACHE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut data = sum_load(kit, doc_id);
     data.insert(key.to_string(), json!({ "summary": summary, "scope": scope, "at": now() }));
     let path = sum_path(kit, doc_id);
@@ -736,7 +799,7 @@ async fn suggest(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
     };
     let chapter = req.query.get("chapter").and_then(|v| v.parse::<i64>().ok());
     let c = chapter.filter(|c| *c >= 0 && (*c as usize) < chapters.len()).unwrap_or(0) as usize;
-    let mut cache: serde_json::Map<String, Value> = std::fs::read_to_string(sug_path(kit, doc_id))
+    let cache: serde_json::Map<String, Value> = std::fs::read_to_string(sug_path(kit, doc_id))
         .ok()
         .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
         .and_then(|v| v.as_object().cloned())
@@ -785,11 +848,19 @@ Reply as JSON: {{\"questions\": [\"...\", \"...\"]}}\n\n{text}"
     if qs.len() < 2 {
         return defaults_reply();
     }
-    cache.insert(c.to_string(), json!(qs));
-    let path = sug_path(kit, doc_id);
-    let tmp = path.with_extension("tmp");
-    if std::fs::write(&tmp, serde_json::to_string(&Value::Object(cache)).unwrap_or_default()).is_ok() {
-        let _ = std::fs::rename(&tmp, &path);
+    {
+        let _guard = CACHE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let path = sug_path(kit, doc_id);
+        let mut latest: serde_json::Map<String, Value> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        latest.insert(c.to_string(), json!(qs));
+        let tmp = path.with_extension("tmp");
+        if std::fs::write(&tmp, serde_json::to_string(&Value::Object(latest)).unwrap_or_default()).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
     }
     Reply::ok(json!({ "questions": qs, "cached": false }))
 }
@@ -1118,6 +1189,15 @@ mod tests {
     async fn unknown_document_is_404() {
         let (_d, kit) = kit_plain();
         assert_eq!(call(&kit, "POST", "ask/nope-000000", json!({"question": "who?"}), &[]).await.0, 404);
+    }
+
+    #[test]
+    fn tokenizer_supports_unicode_and_cjk_bigrams() {
+        let fr = tokenize("Café résumé naïve");
+        assert!(fr.iter().any(|t| t == "café"));
+        let zh = tokenize("明月几时有");
+        assert!(zh.iter().any(|t| t == "明月"));
+        assert!(zh.iter().any(|t| t == "几时"));
     }
 
     #[test]

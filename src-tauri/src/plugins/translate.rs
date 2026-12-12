@@ -124,7 +124,20 @@ async fn language_list(kit: &Kit) -> Vec<Value> {
             }
         }
     }
-    let futs: Vec<_> = languages_map().iter().map(|(c, n)| probe(kit.clone(), c.to_string(), n.to_string())).collect();
+    let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(5));
+    let futs: Vec<_> = languages_map()
+        .iter()
+        .map(|(c, n)| {
+            let sem = std::sync::Arc::clone(&sem);
+            let kit = kit.clone();
+            let code = c.to_string();
+            let name = n.to_string();
+            async move {
+                let _permit = sem.acquire_owned().await.ok()?;
+                probe(kit, code, name).await
+            }
+        })
+        .collect();
     let items: Vec<Value> = futures::future::join_all(futs).await.into_iter().flatten().collect();
     if !items.is_empty() {
         let _ = kit.kv_set("translate", "languages", &json!({ "at": now, "items": items }));
@@ -138,11 +151,14 @@ async fn languages(kit: &Kit) -> Reply {
 
 async fn top_voice(kit: &Kit, code: &str, name: &str) -> Result<Value, String> {
     if let Some(stored) = kit.kv_get("translate", "languages") {
-        if let Some(items) = stored.get("items").and_then(|v| v.as_array()) {
-            if let Some(it) = items.iter().find(|i| i.get("code").and_then(|c| c.as_str()) == Some(code)) {
-                if let Some(v) = it.get("voice") {
-                    if v.get("id").and_then(|i| i.as_str()).is_some() {
-                        return Ok(v.clone());
+        let at = stored.get("at").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        if now() - at < LANG_TTL {
+            if let Some(items) = stored.get("items").and_then(|v| v.as_array()) {
+                if let Some(it) = items.iter().find(|i| i.get("code").and_then(|c| c.as_str()) == Some(code)) {
+                    if let Some(v) = it.get("voice") {
+                        if v.get("id").and_then(|i| i.as_str()).is_some() {
+                            return Ok(v.clone());
+                        }
                     }
                 }
             }
@@ -342,7 +358,11 @@ fn available(kit: &Kit, doc_id: &str) -> Vec<Value> {
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for entry in rd.flatten() {
             let fname = entry.file_name().to_string_lossy().to_string();
-            if !fname.starts_with(&prefix) || !fname.ends_with(".json") {
+            let Some(rest) = fname.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".json")) else {
+                continue;
+            };
+            // Ensure suffix is a valid language code so `doc` never collides with `doc-2-es.json`.
+            if !languages_map().contains_key(rest) {
                 continue;
             }
             let Ok(raw) = std::fs::read_to_string(entry.path()) else { continue };

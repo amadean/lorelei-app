@@ -29,6 +29,7 @@ use ocrs::{ImageSource, OcrEngine, OcrEngineParams, TextItem};
 use regex::Regex;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
@@ -37,7 +38,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const MAX_PAGES: usize = 50;
 const MAX_PAGE_BYTES: usize = 25 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 90 * 1024 * 1024;
-const IMAGE_EXT: [&str; 9] = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp", "gif", "heic"];
+const IMAGE_EXT: [&str; 3] = ["png", "jpg", "jpeg"];
 /// A phone photo is far larger than the recogniser needs; cap the working image.
 const WORK_MAX_SIDE: u32 = 2400;
 /// Recognition is run on a page no wider than this (~200 dpi on A4).
@@ -134,16 +135,16 @@ fn new_batch_id() -> String {
 }
 
 fn looks_like_image(data: &[u8]) -> bool {
-    if data.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) || data.starts_with(&[0xff, 0xd8, 0xff]) {
-        return true;
-    }
-    if data.starts_with(b"BM") || data.starts_with(b"GIF8") || data.starts_with(&[0x49, 0x49, 0x2a, 0x00]) || data.starts_with(&[0x4d, 0x4d, 0x00, 0x2a]) {
-        return true;
-    }
-    if data.starts_with(b"RIFF") && data.len() >= 12 && &data[8..12] == b"WEBP" {
-        return true;
-    }
-    data.len() >= 8 && &data[4..8] == b"ftyp" // HEIC / HEIF from an iPhone
+    data.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) || data.starts_with(&[0xff, 0xd8, 0xff])
+}
+
+fn looks_like_unsupported_image(data: &[u8]) -> bool {
+    data.starts_with(b"BM")
+        || data.starts_with(b"GIF8")
+        || data.starts_with(&[0x49, 0x49, 0x2a, 0x00])
+        || data.starts_with(&[0x4d, 0x4d, 0x00, 0x2a])
+        || (data.starts_with(b"RIFF") && data.len() >= 12 && &data[8..12] == b"WEBP")
+        || (data.len() >= 8 && &data[4..8] == b"ftyp")
 }
 
 /// Test-only seam: lets the route test exercise the job and document wiring without
@@ -206,6 +207,9 @@ async fn upload(kit: &Kit, req: &Request<'_>) -> Reply {
         }
         if !looks_like_image(data) {
             let _ = std::fs::remove_dir_all(&folder);
+            if looks_like_unsupported_image(data) {
+                return Reply::err(422, format!("“{name}” is in an unsupported image format. Use JPEG, PNG, or a scanned PDF."));
+            }
             return Reply::err(422, format!("“{name}” is not a page image."));
         }
         if saved.len() >= MAX_PAGES {
@@ -386,9 +390,28 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(h.finalize())
 }
 
+static ENGINE_CACHE: LazyLock<std::sync::Mutex<HashMap<PathBuf, Arc<OcrEngine>>>> =
+    LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
+static MODEL_LOCK: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+static MODEL_HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(300))
+        .connect_timeout(Duration::from_secs(20))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+});
+
 /// Load the engine, downloading and checking each model once. `on` reports download
 /// detail and a 0..1 fraction of the model phase.
 async fn load_engine(dir: &Path, mut on: impl FnMut(&str, f64) + Send) -> Result<Arc<OcrEngine>, String> {
+    let key = dir.to_path_buf();
+    if let Some(hit) = ENGINE_CACHE.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return Ok(hit);
+    }
+    let _guard = MODEL_LOCK.lock().await;
+    if let Some(hit) = ENGINE_CACHE.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return Ok(hit);
+    }
     std::fs::create_dir_all(dir).map_err(|_| "Could not make room for the text-recognition models.".to_string())?;
     let mut blobs: Vec<Vec<u8>> = Vec::new();
     for (i, spec) in MODELS.iter().enumerate() {
@@ -410,22 +433,25 @@ async fn load_engine(dir: &Path, mut on: impl FnMut(&str, f64) + Send) -> Result
     on("Loading the text-recognition models", 1.0);
     let detection = rten::Model::load(blobs.remove(0)).map_err(|_| "The text-detection model could not be loaded.".to_string())?;
     let recognition = rten::Model::load(blobs.remove(0)).map_err(|_| "The text-recognition model could not be loaded.".to_string())?;
-    let engine = OcrEngine::new(OcrEngineParams {
-        detection_model: Some(detection),
-        recognition_model: Some(recognition),
-        ..Default::default()
-    })
-    .map_err(|_| "Text recognition could not start on this device.".to_string())?;
-    Ok(Arc::new(engine))
+    let engine = Arc::new(
+        OcrEngine::new(OcrEngineParams {
+            detection_model: Some(detection),
+            recognition_model: Some(recognition),
+            ..Default::default()
+        })
+        .map_err(|_| "Text recognition could not start on this device.".to_string())?,
+    );
+    if let Ok(mut cache) = ENGINE_CACHE.lock() {
+        if cache.len() >= 4 {
+            cache.clear();
+        }
+        cache.insert(key, engine.clone());
+    }
+    Ok(engine)
 }
 
 async fn download_model<F: FnMut(u64, u64) + Send>(spec: &ModelSpec, dest: &Path, progress: &mut F) -> Result<Vec<u8>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(300))
-        .connect_timeout(Duration::from_secs(20))
-        .build()
-        .map_err(|_| "Could not start the model download.".to_string())?;
-    let resp = client
+    let resp = MODEL_HTTP
         .get(spec.url)
         .send()
         .await
@@ -782,10 +808,42 @@ fn split_columns(lines: &[Line]) -> Vec<Vec<Line>> {
         return vec![lines.to_vec()];
     }
     let width = lines.iter().map(|l| l.x1).fold(f32::MIN, f32::max);
-    let left: Vec<Line> = lines.iter().filter(|l| l.x1 <= width * 0.54).cloned().collect();
-    let right: Vec<Line> = lines.iter().filter(|l| l.x0 >= width * 0.46).cloned().collect();
-    if left.len() >= 3 && right.len() >= 3 && (left.len() + right.len()) as f64 >= 0.75 * lines.len() as f64 {
-        vec![left, right]
+    if width <= 0.0 {
+        return vec![lines.to_vec()];
+    }
+    let mut left: Vec<Line> = Vec::new();
+    let mut right: Vec<Line> = Vec::new();
+    let mut span: Vec<Line> = Vec::new();
+    let mut strict_left = 0usize;
+    let mut strict_right = 0usize;
+    for l in lines {
+        if l.x0 < width * 0.46 && l.x1 > width * 0.54 {
+            span.push(l.clone());
+        } else if (l.x0 + l.x1) * 0.5 < width * 0.5 {
+            if l.x1 <= width * 0.54 {
+                strict_left += 1;
+            }
+            left.push(l.clone());
+        } else {
+            if l.x0 >= width * 0.46 {
+                strict_right += 1;
+            }
+            right.push(l.clone());
+        }
+    }
+    if strict_left >= 3 && strict_right >= 3 && (left.len() + right.len()) as f64 >= 0.75 * lines.len() as f64 {
+        let col_top = left.iter().chain(right.iter()).map(|l| l.y0).fold(f32::MAX, f32::min);
+        let (top_span, bot_span): (Vec<Line>, Vec<Line>) = span.into_iter().partition(|l| l.y0 <= col_top);
+        let mut out = Vec::new();
+        if !top_span.is_empty() {
+            out.push(top_span);
+        }
+        out.push(left);
+        out.push(right);
+        if !bot_span.is_empty() {
+            out.push(bot_span);
+        }
+        out
     } else {
         vec![lines.to_vec()]
     }
@@ -1152,7 +1210,7 @@ fn page_jpeg(doc: &PdfDoc, page_id: ObjectId) -> Option<Vec<u8>> {
             _ => continue,
         };
         let is_image = stream.dict.get(b"Subtype").and_then(Object::as_name).map(|n| n == b"Image").unwrap_or(false);
-        if !is_image || !filter_is_dct(&stream.dict) {
+        if !is_image || !filter_is_dct(&stream.dict) || stream.content.len() > MAX_PAGE_BYTES {
             continue;
         }
         let w = stream.dict.get(b"Width").and_then(Object::as_i64).unwrap_or(0);
@@ -1184,9 +1242,7 @@ fn resource_dict<'a>(doc: &'a PdfDoc, page: &'a Dictionary, depth: usize) -> Opt
 fn filter_is_dct(dict: &Dictionary) -> bool {
     match dict.get(b"Filter") {
         Ok(Object::Name(name)) => name == b"DCTDecode",
-        Ok(Object::Array(items)) => items
-            .iter()
-            .any(|o| o.as_name().map(|n| n == b"DCTDecode").unwrap_or(false)),
+        Ok(Object::Array(items)) => items.len() == 1 && items[0].as_name().map(|n| n == b"DCTDecode").unwrap_or(false),
         _ => false,
     }
 }

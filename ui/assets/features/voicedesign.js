@@ -110,12 +110,7 @@ export default function init(host) {
     } catch (e) { toast(e.message); return; }
     const R = host.reader && host.reader.R;
     if (R && R.id === T.doc) {
-      try {
-        R.doc.voice = v.id;
-        host.player.setVoice(v.id);
-        if (R.segSt && R.segSt.clear) R.segSt.clear();
-        host.emit('chapter', { doc: R.doc });
-      } catch { /* the patch is what matters */ }
+      document.dispatchEvent(new CustomEvent('docvoice', { detail: { id: T.doc, voice: v.id } }));
     }
     if (host.store && host.store.forgetDoc) host.store.forgetDoc(T.doc);
     toast(`This document will be read by ${v.title}`);
@@ -248,6 +243,10 @@ export default function init(host) {
 
   function buildSheet() {
     sheet = makeSheet('vdSheet', 'Design a narrator');
+    sheet.el.addEventListener('close', () => {
+      if (audio) audio.pause();
+      resetPlay();
+    });
     box.prompt = h('textarea', { class: 'well well--area vd__prompt', id: 'vdPrompt', rows: '3',
       maxlength: '400', placeholder: 'A deep, calm man who sounds like a documentary narrator',
       'aria-label': 'Describe the narrator' });

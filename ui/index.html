@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://*.fish.audio https://gutenberg.org https://*.gutenberg.org https://standardebooks.org https://*.standardebooks.org https://archive.org https://*.archive.org https://*.us.archive.org asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio https://archive.org https://*.archive.org https://*.us.archive.org; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://api.fontshare.com; font-src 'self' https://cdn.fontshare.com https://api.fontshare.com; img-src 'self' data: blob: https://*.fish.audio https://gutenberg.org https://*.gutenberg.org https://standardebooks.org https://*.standardebooks.org https://archive.org https://*.archive.org https://*.us.archive.org asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost http://127.0.0.1:* https://*.r2.cloudflarestorage.com https://*.fish.audio https://archive.org https://*.archive.org https://*.us.archive.org; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://127.0.0.1:*; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="theme-color" content="#E3EAE6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lorelei</title>
@@ -310,7 +310,6 @@
 
 <div class="drop" id="drop" hidden><div class="drop__slip"><svg class="ico"><use href="#i-file"/></svg><p>Drop to add to your library</p></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button class="key chip" id="toastAct" type="button" hidden></button></div>
-<audio id="audio" preload="auto"></audio>
 <script type="module" src="/assets/bridge.js"></script>
 <script type="module" src="/assets/app.js"></script>
 </body>

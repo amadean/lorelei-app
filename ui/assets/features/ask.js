@@ -18,7 +18,17 @@ export default function init(host) {
     const r = R();
     if (!r || !r.doc) return 0;
     if (r.chap >= 0) return r.chap;
-    return r.doc.position ? 0 : 0;
+    const seg = r.doc.position && r.doc.position.seg;
+    if (seg != null && r.segs && r.segs[seg] && r.chapters && r.chapters.length) {
+      const para = r.segs[seg].para;
+      let idx = 0;
+      for (let i = 0; i < r.chapters.length; i++) {
+        if (r.chapters[i].para <= para) idx = i;
+        else break;
+      }
+      return idx;
+    }
+    return 0;
   };
   const posSeg = () => {
     const p = host.player;

@@ -226,7 +226,10 @@ fn kind_of(core: &str, raw: &str, at_start: bool, next_token: &str) -> Option<&'
     if letters < 2 {
         return None;
     }
-    if chars.iter().any(|c| (*c as u32) > 127 && c.is_alphabetic()) {
+    if chars
+        .iter()
+        .any(|c| ('\u{00C0}'..='\u{024F}').contains(c) || ('\u{1E00}'..='\u{1EFF}').contains(c))
+    {
         return Some("diacritic");
     }
     if acronym_rx().is_match(core) && chars.iter().filter(|c| c.is_uppercase()).count() >= 2 {
@@ -488,6 +491,7 @@ async fn preview(kit: &Kit, req: &Request<'_>) -> Reply {
     if !say.is_empty() {
         lex.insert(word.clone(), say.clone());
     }
+    let base_sp = speech::prepare(&shown, None, "");
     let sp = speech::prepare(&shown, Some(&lex), "");
     let voice = voice_for(kit, &meta);
     let mut h = Sha256::new();
@@ -510,7 +514,9 @@ async fn preview(kit: &Kit, req: &Request<'_>) -> Reply {
             Ok(v) => v,
             Err(e) => return Reply::err(502, e.message.chars().take(240).collect::<String>()),
         };
-        if let Err(e) = std::fs::write(&path, &audio) {
+        let tmp = kit.feature_dir("pronounce").join(format!("{key}.{}.part", std::process::id()));
+        if let Err(e) = std::fs::write(&tmp, &audio).and_then(|_| std::fs::rename(&tmp, &path)) {
+            let _ = std::fs::remove_file(&tmp);
             return Reply::err(500, format!("Could not save the preview ({e})."));
         }
         if let Err(e) = kit.with_db(|c| {
@@ -530,7 +536,7 @@ async fn preview(kit: &Kit, req: &Request<'_>) -> Reply {
     Reply::ok(json!({
         "url": kit.file_url("pronounce", &name),
         "duration": (duration * 1000.0).round() / 1000.0,
-        "changed": sp.text != shown,
+        "changed": sp.text != base_sp.text,
         "spoken": sp.text,
         "word": word,
         "say": say,
@@ -918,6 +924,14 @@ mod tests {
         proptest::collection::vec(any::<char>(), 1..12)
             .prop_map(|v| v.into_iter().collect::<String>())
             .prop_filter("not blank", |s| !s.trim().is_empty())
+    }
+
+    #[test]
+    fn diacritic_reason_only_flags_latin_extended_not_non_latin_scripts() {
+        assert_eq!(kind_of("café", "café", false, ""), Some("diacritic"));
+        assert_eq!(kind_of("привет", "привет", false, ""), None);
+        assert_eq!(kind_of("東京", "東京", false, ""), None);
+        assert_eq!(kind_of("مرحبا", "مرحبا", false, ""), None);
     }
 
     proptest! {

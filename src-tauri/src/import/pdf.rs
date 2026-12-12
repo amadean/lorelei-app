@@ -94,7 +94,8 @@ struct ShowState<'a, 'b> {
     char_spacing: f32,
     word_spacing: f32,
     hscale: f32,
-    height: f32,
+    origin_x: f32,
+    top_y: f32,
 }
 
 fn show_text(bytes: &[u8], tm: &mut Mat, state: &mut ShowState<'_, '_>, runs: &mut Vec<Run>) {
@@ -110,19 +111,21 @@ fn show_text(bytes: &[u8], tm: &mut Mat, state: &mut ShowState<'_, '_>, runs: &m
     let adv_scale = ((prx - px).powi(2) + (pry - py).powi(2)).sqrt();
     let size_scale = ((pux - px).powi(2) + (puy - py).powi(2)).sqrt();
     let text = info.decode(bytes);
+    let glyph_count = if info.two_byte { bytes.len().div_ceil(2) } else { bytes.len() };
     let mut advance = info.width(bytes) * state.font_size * state.hscale;
-    advance += state.char_spacing * bytes.len() as f32;
-    advance += state.word_spacing * bytes.iter().filter(|&&b| b == b' ').count() as f32;
+    advance += state.char_spacing * glyph_count as f32 * state.hscale;
+    advance += state.word_spacing * bytes.iter().filter(|&&b| b == b' ').count() as f32 * state.hscale;
     let size = state.font_size * size_scale;
-    let x0 = px;
-    let x1 = px + advance * adv_scale;
-    runs.push(Run { x0, baseline: state.height - py, x1, size, text });
-    tm.0[4] += advance;
+    let x0 = px - state.origin_x;
+    let x1 = x0 + advance * adv_scale;
+    runs.push(Run { x0, baseline: state.top_y - py, x1, size, text });
+    *tm = tm.mul(Mat::translate(advance, 0.0));
 }
 
 struct FontInfo<'a> {
     encoding: Option<Encoding<'a>>,
     widths: Vec<f32>, // glyph widths in 1/1000 em, indexed by code - first_char
+    cid_widths: HashMap<i64, f32>,
     first_char: i64,
     missing_width: f32,
     two_byte: bool,
@@ -145,6 +148,11 @@ impl FontInfo<'_> {
     }
 
     fn width_for_code(&self, code: i64) -> f32 {
+        if let Some(&w) = self.cid_widths.get(&code) {
+            if w > 0.0 {
+                return w;
+            }
+        }
         let idx = code - self.first_char;
         if idx >= 0 && (idx as usize) < self.widths.len() && self.widths[idx as usize] > 0.0 {
             self.widths[idx as usize]
@@ -161,6 +169,60 @@ impl FontInfo<'_> {
     }
 }
 
+fn obj_f32(o: &Object) -> Option<f32> {
+    o.as_float().or_else(|_| o.as_i64().map(|i| i as f32)).ok()
+}
+
+fn deref<'a>(doc: &'a PdfDoc, obj: &'a Object) -> Option<&'a Object> {
+    match obj {
+        Object::Reference(id) => doc.get_object(*id).ok(),
+        other => Some(other),
+    }
+}
+
+fn parse_cid_widths(doc: &PdfDoc, font: &Dictionary) -> (HashMap<i64, f32>, Option<f32>) {
+    let mut map = HashMap::new();
+    let mut dw: Option<f32> = None;
+    let Some(desc_arr) = font.get(b"DescendantFonts").ok().and_then(|o| deref(doc, o)).and_then(|o| o.as_array().ok()) else {
+        return (map, dw);
+    };
+    let Some(desc_dict) = desc_arr.first().and_then(|o| deref(doc, o)).and_then(|o| o.as_dict().ok()) else {
+        return (map, dw);
+    };
+    if let Some(d) = desc_dict.get(b"DW").ok().and_then(obj_f32).filter(|v| *v > 0.0) {
+        dw = Some(d);
+    }
+    let Some(w_arr) = desc_dict.get(b"W").ok().and_then(|o| deref(doc, o)).and_then(|o| o.as_array().ok()) else {
+        return (map, dw);
+    };
+    let mut i = 0;
+    while i + 1 < w_arr.len() {
+        let Some(first) = w_arr[i].as_i64().ok() else {
+            i += 1;
+            continue;
+        };
+        if let Some(arr) = deref(doc, &w_arr[i + 1]).and_then(|o| o.as_array().ok()) {
+            for (off, w) in arr.iter().enumerate() {
+                if let Some(val) = obj_f32(w) {
+                    map.insert(first + off as i64, val);
+                }
+            }
+            i += 2;
+        } else if i + 2 < w_arr.len() {
+            if let (Ok(last), Some(val)) = (w_arr[i + 1].as_i64(), obj_f32(&w_arr[i + 2])) {
+                let span = (last - first).clamp(0, 4096);
+                for c in first..=first + span {
+                    map.insert(c, val);
+                }
+            }
+            i += 3;
+        } else {
+            break;
+        }
+    }
+    (map, dw)
+}
+
 fn font_info<'a>(doc: &'a PdfDoc, font: &'a Dictionary) -> FontInfo<'a> {
     let encoding = font.get_font_encoding(doc).ok();
     let subtype = font.get(b"Subtype").and_then(Object::as_name).map(|n| String::from_utf8_lossy(n).to_string()).unwrap_or_default();
@@ -168,18 +230,23 @@ fn font_info<'a>(doc: &'a PdfDoc, font: &'a Dictionary) -> FontInfo<'a> {
     let first_char = font.get(b"FirstChar").and_then(Object::as_i64).unwrap_or(0);
     let widths = font
         .get(b"Widths")
-        .and_then(Object::as_array)
-        .map(|arr| arr.iter().map(|o| o.as_float().or_else(|_| o.as_i64().map(|i| i as f32)).unwrap_or(0.0)).collect())
+        .ok()
+        .and_then(|o| deref(doc, o))
+        .and_then(|o| o.as_array().ok())
+        .map(|arr| arr.iter().map(|o| obj_f32(o).unwrap_or(0.0)).collect())
         .unwrap_or_default();
+    let (cid_widths, cid_dw) = if two_byte { parse_cid_widths(doc, font) } else { (HashMap::new(), None) };
     let missing_width = font
         .get(b"FontDescriptor")
-        .and_then(Object::as_dict)
         .ok()
-        .and_then(|d| d.get(b"MissingWidth").and_then(Object::as_i64).ok())
-        .map(|v| v as f32)
+        .and_then(|o| deref(doc, o))
+        .and_then(|o| o.as_dict().ok())
+        .and_then(|d| d.get(b"MissingWidth").ok())
+        .and_then(obj_f32)
         .filter(|v| *v > 0.0)
+        .or(cid_dw)
         .unwrap_or(500.0);
-    FontInfo { encoding, widths, first_char, missing_width, two_byte }
+    FontInfo { encoding, widths, cid_widths, first_char, missing_width, two_byte }
 }
 
 // ---------------------------------------------------------------- page text
@@ -193,40 +260,60 @@ struct PageText {
 }
 
 fn page_box(doc: &PdfDoc, page_id: ObjectId) -> (f32, f32, f32, f32) {
-    let Ok(dict) = doc.get_dictionary(page_id) else { return (0.0, 0.0, 595.0, 842.0) };
-    let mb = dict.get(b"MediaBox").ok();
-    let arr = mb.and_then(|o| o.as_array().ok()).or_else(|| {
-        dict.get(b"Parent").and_then(Object::as_reference).ok().and_then(|p| {
-            doc.get_dictionary(p).ok().and_then(|d| d.get(b"MediaBox").ok()).and_then(|o| o.as_array().ok())
-        })
-    });
-    let nums: Vec<f32> = arr
-        .map(|a| a.iter().filter_map(|o| o.as_float().or_else(|_| o.as_i64().map(|i| i as f32)).ok()).collect())
-        .unwrap_or_default();
-    if nums.len() == 4 {
-        (nums[0], nums[1], nums[2], nums[3])
-    } else {
-        (0.0, 0.0, 595.0, 842.0)
+    let mut cur = Some(page_id);
+    for _ in 0..16 {
+        let Some(id) = cur else { break };
+        let Ok(dict) = doc.get_dictionary(id) else { break };
+        if let Some(arr) = dict
+            .get(b"MediaBox")
+            .ok()
+            .and_then(|o| deref(doc, o))
+            .and_then(|o| o.as_array().ok())
+        {
+            let nums: Vec<f32> = arr.iter().filter_map(obj_f32).collect();
+            if nums.len() == 4 {
+                return (nums[0], nums[1], nums[2], nums[3]);
+            }
+        }
+        cur = dict.get(b"Parent").and_then(Object::as_reference).ok();
     }
+    (0.0, 0.0, 595.0, 842.0)
 }
 
-fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
-    let (_, by, bx1, ty1) = page_box(doc, page_id);
-    let width = bx1;
-    let height = ty1 - by;
-
-    let fonts: HashMap<Vec<u8>, FontInfo<'_>> = match doc.get_page_fonts(page_id) {
-        Ok(map) => map.into_iter().map(|(name, dict)| (name, font_info(doc, dict))).collect(),
-        Err(_) => HashMap::new(),
+fn fonts_from_resources<'a>(doc: &'a PdfDoc, res: &'a Dictionary) -> HashMap<Vec<u8>, FontInfo<'a>> {
+    let mut out = HashMap::new();
+    let Some(font_dict) = res.get(b"Font").ok().and_then(|o| deref(doc, o)).and_then(|o| o.as_dict().ok()) else {
+        return out;
     };
+    for (name, obj) in font_dict.iter() {
+        if let Some(d) = deref(doc, obj).and_then(|o| o.as_dict().ok()) {
+            out.insert(name.clone(), font_info(doc, d));
+        }
+    }
+    out
+}
 
-    let mut runs: Vec<Run> = Vec::new();
-    let Ok(content) = doc.get_and_decode_page_content(page_id) else {
-        return PageText { width, height, blocks: Vec::new(), runs, text_len: 0 };
-    };
+fn xobject_from_resources<'a>(doc: &'a PdfDoc, res: Option<&'a Dictionary>, name: &[u8]) -> Option<&'a lopdf::Stream> {
+    let res = res?;
+    let xobjs = res.get(b"XObject").ok().and_then(|o| deref(doc, o)).and_then(|o| o.as_dict().ok())?;
+    let obj = xobjs.get(name).ok()?;
+    deref(doc, obj).and_then(|o| o.as_stream().ok())
+}
 
-    let mut ctm = Mat::IDENTITY;
-    let mut stack: Vec<(Mat, f32, f32, f32, f32, f32, Option<Vec<u8>>)> = Vec::new(); // ctm, size, tc, tw, tz, tl, font
+#[allow(clippy::too_many_arguments)]
+fn run_ops<'a>(
+    doc: &'a PdfDoc,
+    ops: Vec<Operation>,
+    fonts: &HashMap<Vec<u8>, FontInfo<'a>>,
+    resources: Option<&'a Dictionary>,
+    init_ctm: Mat,
+    origin_x: f32,
+    top_y: f32,
+    runs: &mut Vec<Run>,
+    depth: usize,
+) {
+    let mut ctm = init_ctm;
+    let mut stack: Vec<(Mat, f32, f32, f32, f32, f32, Option<Vec<u8>>)> = Vec::new();
     let mut tm = Mat::IDENTITY;
     let mut tlm = Mat::IDENTITY;
     let mut font: Option<Vec<u8>> = None;
@@ -237,17 +324,18 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
     let mut leading = 0.0f32;
 
     let mut show = ShowState {
-        fonts: &fonts,
+        fonts,
         ctm,
         font: None,
         font_size: 0.0,
         char_spacing: 0.0,
         word_spacing: 0.0,
         hscale: 1.0,
-        height,
+        origin_x,
+        top_y,
     };
 
-    for Operation { operator, operands } in content.operations {
+    for Operation { operator, operands } in ops {
         match operator.as_str() {
             "q" => stack.push((ctm, font_size, char_spacing, word_spacing, hscale, leading, font.clone())),
             "Q" => {
@@ -260,6 +348,7 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
                     leading = tl;
                     font = f;
                     show.ctm = c;
+                    show.font = font.clone();
                     show.font_size = s;
                     show.char_spacing = tc;
                     show.word_spacing = tw;
@@ -268,9 +357,47 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
             }
             "cm" => {
                 if operands.len() >= 6 {
-                    let v: Vec<f32> = operands.iter().take(6).map(|o| o.as_float().unwrap_or(0.0)).collect();
+                    let v: Vec<f32> = operands.iter().take(6).map(|o| obj_f32(o).unwrap_or(0.0)).collect();
                     ctm = ctm.mul(Mat([v[0], v[1], v[2], v[3], v[4], v[5]]));
                     show.ctm = ctm;
+                }
+            }
+            "Do" if depth < 8 => {
+                if let Some(name) = operands.first().and_then(|o| o.as_name().ok()) {
+                    if let Some(stream) = xobject_from_resources(doc, resources, name) {
+                        let is_form = stream
+                            .dict
+                            .get(b"Subtype")
+                            .and_then(Object::as_name)
+                            .map(|s| s == b"Form")
+                            .unwrap_or(false);
+                        if is_form {
+                            let form_mat = stream
+                                .dict
+                                .get(b"Matrix")
+                                .ok()
+                                .and_then(|o| deref(doc, o))
+                                .and_then(|o| o.as_array().ok())
+                                .map(|a| a.iter().filter_map(obj_f32).collect::<Vec<_>>())
+                                .filter(|v| v.len() == 6)
+                                .map(|v| Mat([v[0], v[1], v[2], v[3], v[4], v[5]]))
+                                .unwrap_or(Mat::IDENTITY);
+                            let form_res = stream
+                                .dict
+                                .get(b"Resources")
+                                .ok()
+                                .and_then(|o| deref(doc, o))
+                                .and_then(|o| o.as_dict().ok())
+                                .or(resources);
+                            let form_fonts = form_res.map(|r| fonts_from_resources(doc, r)).unwrap_or_default();
+                            if let Ok(decoded) = stream.decompressed_content() {
+                                if let Ok(content) = lopdf::content::Content::decode(&decoded) {
+                                    let use_fonts = if form_fonts.is_empty() { fonts } else { &form_fonts };
+                                    run_ops(doc, content.operations, use_fonts, form_res, ctm.mul(form_mat), origin_x, top_y, runs, depth + 1);
+                                }
+                            }
+                        }
+                    }
                 }
             }
             "BT" => {
@@ -279,20 +406,20 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
             }
             "Tf" => {
                 font = operands.first().and_then(|o| o.as_name().ok()).map(|n| n.to_vec());
-                font_size = operands.get(1).and_then(|o| o.as_float().ok()).unwrap_or(font_size);
+                font_size = operands.get(1).and_then(obj_f32).unwrap_or(font_size);
                 show.font = font.clone();
                 show.font_size = font_size;
             }
             "Tm" => {
                 if operands.len() >= 6 {
-                    let v: Vec<f32> = operands.iter().take(6).map(|o| o.as_float().unwrap_or(0.0)).collect();
+                    let v: Vec<f32> = operands.iter().take(6).map(|o| obj_f32(o).unwrap_or(0.0)).collect();
                     tm = Mat([v[0], v[1], v[2], v[3], v[4], v[5]]);
                     tlm = tm;
                 }
             }
             "Td" | "TD" => {
-                let tx = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(0.0);
-                let ty = operands.get(1).and_then(|o| o.as_float().ok()).unwrap_or(0.0);
+                let tx = operands.first().and_then(obj_f32).unwrap_or(0.0);
+                let ty = operands.get(1).and_then(obj_f32).unwrap_or(0.0);
                 if operator == "TD" {
                     leading = -ty;
                 }
@@ -303,49 +430,55 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
                 tlm = tlm.mul(Mat::translate(0.0, -leading));
                 tm = tlm;
             }
-            "TL" => leading = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(leading),
+            "TL" => leading = operands.first().and_then(obj_f32).unwrap_or(leading),
             "Tc" => {
-                char_spacing = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(char_spacing);
+                char_spacing = operands.first().and_then(obj_f32).unwrap_or(char_spacing);
                 show.char_spacing = char_spacing;
             }
             "Tw" => {
-                word_spacing = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(word_spacing);
+                word_spacing = operands.first().and_then(obj_f32).unwrap_or(word_spacing);
                 show.word_spacing = word_spacing;
             }
             "Tz" => {
-                hscale = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(100.0) / 100.0;
+                hscale = operands.first().and_then(obj_f32).unwrap_or(100.0) / 100.0;
                 show.hscale = hscale;
             }
             "Tj" => {
                 if let Some(Object::String(bytes, _)) = operands.first() {
-                    show_text(bytes, &mut tm, &mut show, &mut runs);
+                    show_text(bytes, &mut tm, &mut show, runs);
                 }
             }
             "'" => {
                 tlm = tlm.mul(Mat::translate(0.0, -leading));
                 tm = tlm;
                 if let Some(Object::String(bytes, _)) = operands.first() {
-                    show_text(bytes, &mut tm, &mut show, &mut runs);
+                    show_text(bytes, &mut tm, &mut show, runs);
                 }
             }
             "\"" => {
-                word_spacing = operands.first().and_then(|o| o.as_float().ok()).unwrap_or(word_spacing);
-                char_spacing = operands.get(1).and_then(|o| o.as_float().ok()).unwrap_or(char_spacing);
+                word_spacing = operands.first().and_then(obj_f32).unwrap_or(word_spacing);
+                char_spacing = operands.get(1).and_then(obj_f32).unwrap_or(char_spacing);
                 show.word_spacing = word_spacing;
                 show.char_spacing = char_spacing;
                 tlm = tlm.mul(Mat::translate(0.0, -leading));
                 tm = tlm;
                 if let Some(Object::String(bytes, _)) = operands.get(2) {
-                    show_text(bytes, &mut tm, &mut show, &mut runs);
+                    show_text(bytes, &mut tm, &mut show, runs);
                 }
             }
             "TJ" => {
                 if let Some(Object::Array(items)) = operands.first() {
                     for item in items {
                         match item {
-                            Object::String(bytes, _) => show_text(bytes, &mut tm, &mut show, &mut runs),
-                            Object::Integer(i) => tm.0[4] -= *i as f32 / 1000.0 * font_size * hscale,
-                            Object::Real(r) => tm.0[4] -= *r / 1000.0 * font_size * hscale,
+                            Object::String(bytes, _) => show_text(bytes, &mut tm, &mut show, runs),
+                            Object::Integer(i) => {
+                                let dx = -(*i as f32) / 1000.0 * font_size * hscale;
+                                tm = tm.mul(Mat::translate(dx, 0.0));
+                            }
+                            Object::Real(r) => {
+                                let dx = -(*r) / 1000.0 * font_size * hscale;
+                                tm = tm.mul(Mat::translate(dx, 0.0));
+                            }
                             _ => {}
                         }
                     }
@@ -354,9 +487,31 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
             _ => {}
         }
     }
+}
+
+fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
+    let (bx0, by0, bx1, ty1) = page_box(doc, page_id);
+    let width = (bx1 - bx0).abs().max(1.0);
+    let height = (ty1 - by0).abs().max(1.0);
+
+    let fonts: HashMap<Vec<u8>, FontInfo<'_>> = match doc.get_page_fonts(page_id) {
+        Ok(map) => map.into_iter().map(|(name, dict)| (name, font_info(doc, dict))).collect(),
+        Err(_) => HashMap::new(),
+    };
+    let page_resources = doc
+        .get_page_resources(page_id)
+        .ok()
+        .and_then(|(opt, _)| opt);
+
+    let mut runs: Vec<Run> = Vec::new();
+    let Ok(content) = doc.get_and_decode_page_content(page_id) else {
+        return PageText { width, height, blocks: Vec::new(), runs, text_len: 0 };
+    };
+
+    run_ops(doc, content.operations, &fonts, page_resources, Mat::IDENTITY, bx0, ty1, &mut runs, 0);
 
     let text_len = runs.iter().map(|r| r.text.trim().chars().count()).sum();
-    let blocks = group_blocks(&runs);
+    let blocks = group_blocks(&runs, width);
     if std::env::var("LORELEI_PDF_DEBUG").is_ok() {
         for r in runs.iter().take(8) {
             eprintln!("run x0={:.1} x1={:.1} base={:.1} size={:.1} {:?}", r.x0, r.x1, r.baseline, r.size, r.text);
@@ -368,15 +523,18 @@ fn extract_page(doc: &PdfDoc, page_id: ObjectId) -> PageText {
     PageText { width, height, blocks, runs, text_len }
 }
 
-fn group_blocks(runs: &[Run]) -> Vec<PdfBlock> {
+fn group_blocks(runs: &[Run], page_width: f32) -> Vec<PdfBlock> {
     let mut sorted: Vec<&Run> = runs.iter().filter(|r| !r.text.trim().is_empty()).collect();
     sorted.sort_by(|a, b| a.baseline.partial_cmp(&b.baseline).unwrap_or(std::cmp::Ordering::Equal).then(a.x0.partial_cmp(&b.x0).unwrap_or(std::cmp::Ordering::Equal)));
 
     let mut lines: Vec<Line> = Vec::new();
     for run in sorted {
         if let Some(line) = lines.last_mut() {
-            if (line.baseline - run.baseline).abs() <= 1.5f32.max(0.25 * run.size) {
-                let gap = run.x0 - line.x1;
+            let same_row = (line.baseline - run.baseline).abs() <= 1.5f32.max(0.25 * run.size);
+            let gap = run.x0 - line.x1;
+            // Do not merge across a wide horizontal gutter so 2-column layouts stay split for `order_blocks`.
+            let max_gap = (run.size * 3.0).max(page_width * 0.04);
+            if same_row && gap <= max_gap {
                 if gap > 0.2 * run.size && !line.text.ends_with(' ') {
                     line.text.push(' ');
                 }
@@ -415,8 +573,18 @@ fn group_blocks(runs: &[Run]) -> Vec<PdfBlock> {
 
 // ---------------------------------------------------------------- heuristics
 
-static PAGE_NUM: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^(page\s*)?[\divxlcdm]{1,6}(\s*(of|/)\s*\d+)?$").unwrap());
+static PAGE_NUM_DIGITS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^(page\s*)?\d{1,6}(\s*(of|/)\s*\d+)?$").unwrap());
+static PAGE_NUM_ROMAN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(page\s*)?(m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3}))$").unwrap()
+});
+
+fn is_page_num(text: &str, in_margin: bool) -> bool {
+    if PAGE_NUM_DIGITS.is_match(text) {
+        return true;
+    }
+    in_margin && !text.is_empty() && PAGE_NUM_ROMAN.is_match(text)
+}
 static REF_HEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(references|bibliography|works cited|literature cited)$").unwrap());
 static DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
@@ -432,7 +600,7 @@ static MATH_CHARS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[=+<>∑∏�
 /// Python's `[=+<>∑∏√∈≤≥]|\d{2,}` in the heading test.
 static MATH_OR_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[=+<>∑∏√∈≤≥]|\d{2,}").unwrap());
 static MATH_BLOCK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\W\d\sA-Za-z]{0,40}$").unwrap());
+    LazyLock::new(|| Regex::new(r"^[\W\d\sA-Za-z\p{Greek}]{0,60}$").unwrap());
 static CHAPTER_HEAD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(\d+\.?\s|[IVX]+\.\s|abstract$|introduction$|conclusions?$|references$|appendix)").unwrap()
 });
@@ -588,11 +756,12 @@ pub fn from_pdf(data: &[u8], filename: &str) -> ImportResult<Doc> {
     for (page_no, page) in pages.iter().enumerate() {
         for b in order_blocks(&page.blocks, page.width) {
             let raw = b.text.as_str();
+            let in_margin = b.y0 < page.height * 0.12 || b.y1 > page.height * 0.88;
             if (b.y0 < page.height * 0.09 || b.y1 > page.height * 0.91) && repeated.iter().any(|r| *r == norm_line(raw)) {
                 continue;
             }
             let text = clean(raw);
-            if text.is_empty() || PAGE_NUM.is_match(&text) {
+            if text.is_empty() || is_page_num(&text, in_margin) {
                 continue;
             }
             if ABSTRACT.is_match(&text) {

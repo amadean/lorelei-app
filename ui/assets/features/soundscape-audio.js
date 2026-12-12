@@ -78,12 +78,13 @@ class Scene {
     this.i = clamp(Number(intensity) || 0, 0, 1);
     // A denser scene at a higher intensity, but never silent at zero.
     this.k = 0.6 + 0.75 * this.i;
-    this.sources = [];
+    this.sources = new Set();
     this.events = [];
     this.stopped = false;
   }
 
-  keep(node) { this.sources.push(node); return node; }
+  keep(node) { this.sources.add(node); return node; }
+  drop(node) { this.sources.delete(node); }
 
   // One random event type: first occurrence early, then every [min, max] seconds.
   every(min, max, fn) {
@@ -106,6 +107,7 @@ class Scene {
     this.stopped = true;
     const t = at == null ? this.ctx.currentTime : at;
     for (const s of this.sources) { try { s.stop(t + 0.06); } catch { /* already ended */ } }
+    this.sources.clear();
   }
 }
 
@@ -151,6 +153,10 @@ function burst(scene, at, { kind = 'white', type = 'bandpass', freq = 1500, q = 
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1);
   s.connect(f); f.connect(g); g.connect(p); p.connect(scene.dest);
+  s.onended = () => {
+    scene.drop(s);
+    try { s.disconnect(); f.disconnect(); g.disconnect(); p.disconnect(); } catch { /* already disconnected */ }
+  };
   s.start(at, Math.random() * 3);
   s.stop(at + dur + 0.08);
   scene.keep(s);
@@ -163,13 +169,32 @@ function tone(scene, at, { freq = 1200, gain = 0.03, dur = 0.15, pan = 0, type =
   o.type = type;
   o.frequency.setValueAtTime(freq, at);
   o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), at + dur);
-  if (vibrato) lfo(scene, o.frequency, 5.5, vibrato);
+  let vibO = null, vibG = null;
+  if (vibrato) {
+    vibO = c.createOscillator();
+    vibO.type = 'sine';
+    vibO.frequency.value = 5.5;
+    vibG = c.createGain();
+    vibG.gain.value = vibrato;
+    vibO.connect(vibG); vibG.connect(o.frequency);
+    vibO.start(at); vibO.stop(at + dur + 0.05);
+    scene.keep(vibO);
+  }
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), at + Math.min(0.02, dur * 0.2));
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1);
   o.connect(g); g.connect(p); p.connect(scene.dest);
+  o.onended = () => {
+    scene.drop(o);
+    if (vibO) scene.drop(vibO);
+    try {
+      o.disconnect(); g.disconnect(); p.disconnect();
+      if (vibO) vibO.disconnect();
+      if (vibG) vibG.disconnect();
+    } catch { /* already disconnected */ }
+  };
   o.start(at); o.stop(at + dur + 0.05);
   scene.keep(o);
 }
@@ -311,6 +336,10 @@ function night(scene) {
       g.gain.exponentialRampToValueAtTime(0.022 * k, at + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7 / rate);
     }
+    o.onended = () => {
+      scene.drop(o);
+      try { o.disconnect(); g.disconnect(); p.disconnect(); } catch { /* already disconnected */ }
+    };
     o.start(t); o.stop(t + pulses / rate + 0.1);
     scene.keep(o);
   };
@@ -533,8 +562,9 @@ export function createEngine() {
     const old = current;
     current = null;
     const g = old.gain.gain;
-    const at = typeof g.cancelAndHoldAtTime === 'function' ? g.cancelAndHoldAtTime(now) : g.value;
-    g.setValueAtTime(at, now);
+    if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(now);
+    else g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
     g.linearRampToValueAtTime(0.0001, now + fade);
     old.scene.stop(now + fade);
     run(false);

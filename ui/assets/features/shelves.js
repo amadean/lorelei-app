@@ -315,6 +315,10 @@ function menuFor(it) {
   out.push(f.archived
     ? { label: 'Unarchive', icon: 'book', run: () => setFlags(it.id, { archived: false }) }
     : { label: 'Archive', icon: 'layers', run: () => setFlags(it.id, { archived: true }) });
+  for (const act of APP.items('libraryDocActions', { doc: it })) {
+    if (act.id && act.id.startsWith('shelves-')) continue;
+    out.push({ label: act.label, icon: act.icon, run: () => act.run({ doc: it }) });
+  }
   out.push({ label: 'Remove from library', icon: 'trash', run: () => removeDocs([it.id]) });
   return out;
 }
@@ -341,7 +345,9 @@ function paintList() {
   if (!listEl.isConnected) stack.after(listEl);
 
   const shown = S.items.filter((it) => !pending.has(it.id));
-  listEl.replaceChildren(...shown.map(slipFor));
+  const frag = document.createDocumentFragment();
+  for (const it of shown) frag.append(slipFor(it));
+  listEl.replaceChildren(frag);
   const count = document.getElementById('shelfCount');
   if (count) count.textContent = String(shown.length);
   if (!shown.length) {

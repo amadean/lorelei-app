@@ -60,7 +60,7 @@ fn quote_spans(text: &str, carry: bool) -> (Vec<(usize, usize)>, bool) {
         let e1 = chars.iter().position(|&c| c == '\u{201d}');
         let e2 = chars.iter().position(|&c| c == '"');
         let end = match (e1, e2) {
-            (Some(a), Some(b)) => Some(a.max(b)),
+            (Some(a), Some(b)) => Some(a.min(b)),
             (Some(a), None) => Some(a),
             (None, Some(b)) => Some(b),
             (None, None) => None,
@@ -90,7 +90,26 @@ fn quote_spans(text: &str, carry: bool) -> (Vec<(usize, usize)>, bool) {
             i += 1;
             continue;
         };
-        match chars[i + 1..].iter().position(|&c| c == cl).map(|p| p + i + 1) {
+        // For curly single quotes, skip apostrophes inside contractions (alphanumeric on both sides).
+        let end_pos = if cl == '\u{2019}' {
+            let mut k = i + 1;
+            let mut found = None;
+            while k < n {
+                if chars[k] == '\u{2019}' {
+                    let prev_alnum = k > 0 && chars[k - 1].is_alphanumeric();
+                    let next_alnum = k + 1 < n && chars[k + 1].is_alphanumeric();
+                    if !(prev_alnum && next_alnum) {
+                        found = Some(k);
+                        break;
+                    }
+                }
+                k += 1;
+            }
+            found
+        } else {
+            chars[i + 1..].iter().position(|&c| c == cl).map(|p| p + i + 1)
+        };
+        match end_pos {
             None => {
                 let tail: String = chars[i..].iter().collect();
                 if !tail.trim().is_empty() {
@@ -191,7 +210,11 @@ fn rewrite(
     for (p, para) in body.paras.iter().enumerate() {
         if !(p0 <= p && p < p1) {
             if let Some(v) = old.get(&p) {
-                segs.extend(v.clone());
+                for seg in v {
+                    let mut s = seg.clone();
+                    s.i = segs.len();
+                    segs.push(s);
+                }
             }
             continue;
         }
@@ -601,7 +624,10 @@ async fn voice_pool(kit: &Kit) -> Result<Vec<Value>, String> {
         .map(|v| json!({ "id": v.get("id"), "title": v.get("title"), "lang": v.get("lang"), "tags": v.get("tags"), "uses": v.get("uses"), "cover": v.get("cover"), "sample": v.get("sample") }))
         .collect();
     if !slim.is_empty() {
-        let _ = std::fs::write(&cache, serde_json::to_string(&slim).unwrap_or_default());
+        let tmp = dir.join("voices-en.json.tmp");
+        if std::fs::write(&tmp, serde_json::to_string(&slim).unwrap_or_default()).is_ok() {
+            let _ = std::fs::rename(&tmp, &cache);
+        }
     }
     Ok(slim)
 }
@@ -836,12 +862,15 @@ async fn analyze(kit: &Kit, doc_id: &str, chapters: i64) -> Reply {
         cast.updated = now();
         progress.set("Cutting each line into its own passage", 0.9);
         let mut spans_by_para: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
+        let mut carry = false;
         for p in p0..p1 {
             let para = &body.paras[p];
             if para.skip || para.kind == "h" {
+                carry = false;
                 continue;
             }
-            let (spans, _) = quote_spans(&para.text, false);
+            let (spans, next_carry) = quote_spans(&para.text, carry);
+            carry = next_carry;
             spans_by_para.insert(p, spans);
         }
         let new_body = rewrite(&body, p0, p1, &spans_by_para, &roles);
@@ -872,7 +901,7 @@ fn put_cast(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
             if character < 0 || character as usize >= cast.characters.len() {
                 return Reply::err(400, "No such character.");
             }
-            if !Regex::new(r"^[0-9a-f]{32}$").unwrap().is_match(voice) {
+            if voice.len() != 32 || !voice.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
                 return Reply::err(400, "Bad voice id.");
             }
             let idx = character as usize;
@@ -891,11 +920,27 @@ fn put_cast(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
         let p = line.get("p").and_then(|v| v.as_i64()).unwrap_or(-1);
         let o = line.get("o").and_then(|v| v.as_i64()).unwrap_or(-1);
         let n = line.get("n").and_then(|v| v.as_i64()).unwrap_or(0);
+        // Resolve the quote's full span (so quotes >420 chars split across multiple segments are all reassigned).
+        let span_len = if n > 0 {
+            n
+        } else {
+            cast.characters
+                .iter()
+                .flat_map(|c| c.lines.iter())
+                .find(|ln| ln.p as i64 == p && ln.o as i64 == o && ln.n > 0)
+                .map(|ln| ln.n as i64)
+                .unwrap_or(0)
+        };
         let hit: Vec<usize> = b
             .segments
             .iter()
             .enumerate()
-            .filter(|(_, s)| p >= 0 && o >= 0 && s.para as i64 == p && s.o as i64 == o)
+            .filter(|(_, s)| {
+                p >= 0
+                    && o >= 0
+                    && s.para as i64 == p
+                    && (s.o as i64 == o || (span_len > 0 && (s.o as i64) >= o && (s.o as i64) < o + span_len))
+            })
             .map(|(i, _)| i)
             .collect();
         if hit.is_empty() {
@@ -1436,5 +1481,45 @@ mod tests {
         let row = kit.save_new_doc(&book(), None).unwrap();
         let id = row["id"].as_str().unwrap();
         assert_eq!(call(&kit, "POST", &format!("cast/{id}/analyze"), json!(null), &[]).await.0, 409);
+    }
+
+    #[test]
+    fn rewrite_keeps_monotonic_segment_indices_and_carried_quote_end() {
+        let paras = vec![
+            Para { text: "\u{201c}I began speaking here without closing.".into(), kind: "p".into(), skip: false, role: None },
+            Para { text: "And I finished here.\u{201d} Then he paused.".into(), kind: "p".into(), skip: false, role: None },
+            Para { text: "Unanalyzed trailing paragraph stays numbered.".into(), kind: "p".into(), skip: false, role: None },
+        ];
+        let lines = find_dialogue(&paras, 0, 2);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[1].text.contains("And I finished here."));
+        assert!(!lines[1].text.contains("Then he paused."));
+
+        let body = crate::segment::build(
+            &crate::segment::Doc {
+                title: "Carry".into(),
+                author: String::new(),
+                kind: "txt".into(),
+                source: String::new(),
+                chapters: vec![crate::segment::Chapter {
+                    title: "One".into(),
+                    blocks: paras.iter().map(|p| crate::segment::Block { kind: "p".into(), text: p.text.clone(), skip: false, role: None, cue: String::new() }).collect(),
+                }],
+            },
+            420,
+        );
+        let mut spans_by_para: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
+        let mut roles: HashMap<(usize, usize), i64> = HashMap::new();
+        for l in &lines {
+            let entry = spans_by_para.entry(l.p).or_default();
+            let k = entry.len();
+            entry.push((l.o, l.n));
+            roles.insert((l.p, k), 1);
+        }
+        let updated = rewrite(&body, 0, 2, &spans_by_para, &roles);
+        assert!(updated.segments.len() >= 4);
+        for (idx, seg) in updated.segments.iter().enumerate() {
+            assert_eq!(seg.i, idx, "segment indices must remain monotonic after role splits");
+        }
     }
 }

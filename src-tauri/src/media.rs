@@ -12,6 +12,12 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+const MAX_CONNS: usize = 64;
+const IO_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct MediaServer {
     /// `http://127.0.0.1:<port>/a/<token>`
@@ -65,17 +71,30 @@ impl MediaServer {
         let token = token();
         let base = format!("http://127.0.0.1:{port}/a/{token}");
         let prefix = format!("/a/{token}/");
+        let active = Arc::new(AtomicUsize::new(0));
         std::thread::Builder::new()
             .name("lorelei-media".into())
             .spawn(move || {
-                for stream in listener.incoming().flatten() {
+                for mut stream in listener.incoming().flatten() {
+                    if active.load(Ordering::Relaxed) >= MAX_CONNS {
+                        let _ = respond(&mut stream, 503, "text/plain", b"busy", None);
+                        continue;
+                    }
                     let dir = audio_dir.clone();
                     let prefix = prefix.clone();
-                    let _ = std::thread::Builder::new()
+                    let conn_active = Arc::clone(&active);
+                    active.fetch_add(1, Ordering::Relaxed);
+                    let res = std::thread::Builder::new()
                         .name("lorelei-media-conn".into())
                         .spawn(move || {
+                            let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
+                            let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
                             let _ = serve(stream, &dir, &prefix);
+                            conn_active.fetch_sub(1, Ordering::Relaxed);
                         });
+                    if res.is_err() {
+                        active.fetch_sub(1, Ordering::Relaxed);
+                    }
                 }
             })?;
         Ok(MediaServer { base })
@@ -116,6 +135,10 @@ fn serve(mut stream: TcpStream, dir: &Path, prefix: &str) -> std::io::Result<()>
         }
     }
 
+    if method != "GET" && method != "HEAD" {
+        return respond(&mut stream, 405, "text/plain", b"method not allowed", Some("Allow: GET, HEAD\r\n"));
+    }
+
     let path_part = target.split('?').next().unwrap_or("");
     #[cfg(debug_assertions)]
     eprintln!("media: {method} {path_part} range={range:?}");
@@ -135,7 +158,13 @@ fn serve(mut stream: TcpStream, dir: &Path, prefix: &str) -> std::io::Result<()>
         return respond(&mut stream, 404, "text/plain", b"not found", None);
     };
     let path = folder.join(name);
-    let Ok(mut file) = File::open(&path) else {
+    let (Ok(canon_folder), Ok(canon_path)) = (folder.canonicalize(), path.canonicalize()) else {
+        return respond(&mut stream, 404, "text/plain", b"not found", None);
+    };
+    if !canon_path.starts_with(&canon_folder) || !canon_path.is_file() {
+        return respond(&mut stream, 404, "text/plain", b"not found", None);
+    }
+    let Ok(mut file) = File::open(&canon_path) else {
         return respond(&mut stream, 404, "text/plain", b"not found", None);
     };
     let len = file.metadata().map(|m| m.len()).unwrap_or(0);
@@ -179,10 +208,12 @@ fn respond(stream: &mut TcpStream, status: u16, ctype: &str, body: &[u8], extra:
     let reason = match status {
         404 => "Not Found",
         400 => "Bad Request",
+        405 => "Method Not Allowed",
+        503 => "Service Unavailable",
         _ => "OK",
     };
     let head = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{}\r\n",
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n{}\r\n",
         body.len(),
         extra.unwrap_or("")
     );
