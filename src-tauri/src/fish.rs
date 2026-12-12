@@ -327,11 +327,18 @@ impl FishClient {
     }
 
     fn store_voice(&self, key: String, v: Value) {
-        self.inner
-            .voices
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, (now(), v));
+        let t = now();
+        let mut cache = self.inner.voices.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() > 256 {
+            cache.retain(|k, (at, _)| {
+                let ttl = if k.starts_with("v:") { 86_400.0 } else { 1800.0 };
+                t - *at < ttl
+            });
+            if cache.len() > 512 {
+                cache.clear();
+            }
+        }
+        cache.insert(key, (t, v));
     }
 
     /// Fish's voice library, paged and searchable. `tag` narrows by a voice tag (e.g. `narration`).

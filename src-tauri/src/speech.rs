@@ -102,25 +102,49 @@ fn prepare_plain(shown: &str, lexicon: Option<&BTreeMap<String, String>>) -> Spo
         edits.push((map[m.start()], map[m.end()], format!("({inner})")));
     }
     if let Some(lex) = lexicon {
-        for (word, say) in lex {
-            if word.trim().is_empty() {
-                continue;
-            }
-            let pattern = if word.is_ascii() {
-                format!("(?i){}", regex::escape(word))
-            } else {
-                regex::escape(word)
-            };
-            let Ok(rx) = Regex::new(&pattern) else { continue };
-            for m in rx.find_iter(shown) {
-                // Python's `(?<!\w)word(?!\w)`; the regex crate has no lookbehind, so check by hand.
-                let before = shown[..m.start()].chars().next_back();
-                let after = shown[m.end()..].chars().next();
-                let w = |c: Option<char>| c.map(|c| c.is_alphanumeric() || c == '_').unwrap_or(false);
-                if w(before) || w(after) {
+        if !lex.is_empty() {
+            let is_w = |c: Option<char>| c.map(|c| c.is_alphanumeric() || c == '_').unwrap_or(false);
+            let shown_bytes = shown.as_bytes();
+            for (word, say) in lex {
+                if word.trim().is_empty() {
                     continue;
                 }
-                edits.push((map[m.start()], map[m.end()], say.clone()));
+                if word.is_ascii() {
+                    let wb = word.as_bytes();
+                    let wlen = wb.len();
+                    let first_lo = wb[0].to_ascii_lowercase();
+                    let first_hi = wb[0].to_ascii_uppercase();
+                    let mut i = 0usize;
+                    while i + wlen <= shown_bytes.len() {
+                        let b = shown_bytes[i];
+                        if (b == first_lo || b == first_hi)
+                            && shown_bytes[i..i + wlen].eq_ignore_ascii_case(wb)
+                            && shown.is_char_boundary(i)
+                            && shown.is_char_boundary(i + wlen)
+                        {
+                            let before = shown[..i].chars().next_back();
+                            let after = shown[i + wlen..].chars().next();
+                            if !is_w(before) && !is_w(after) {
+                                edits.push((map[i], map[i + wlen], say.clone()));
+                                i += wlen;
+                                continue;
+                            }
+                        }
+                        i += 1;
+                    }
+                } else {
+                    let mut start = 0usize;
+                    while let Some(rel) = shown[start..].find(word.as_str()) {
+                        let m_start = start + rel;
+                        let m_end = m_start + word.len();
+                        let before = shown[..m_start].chars().next_back();
+                        let after = shown[m_end..].chars().next();
+                        if !is_w(before) && !is_w(after) {
+                            edits.push((map[m_start], map[m_end], say.clone()));
+                        }
+                        start = m_end;
+                    }
+                }
             }
         }
     }

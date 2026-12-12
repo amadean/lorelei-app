@@ -179,6 +179,7 @@ pub struct AppState {
     pub core: RwLock<Arc<Core>>,
     pub ai: RwLock<AiConfig>,
     pub http: reqwest::Client,
+    pub llm_http: reqwest::Client,
     pub platform: &'static str,
     /// `http://127.0.0.1:<port>/a/<token>`: where the web view fetches audio on desktop
     /// (WebKitGTK's media pipeline cannot read the asset protocol). `None` on Android,
@@ -202,7 +203,12 @@ impl AppState {
             .unwrap_or_default();
         let http = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
-            .user_agent("lorelei/0.9")
+            .user_agent("lorelei/0.10")
+            .build()?;
+        let llm_http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(240))
+            .connect_timeout(std::time::Duration::from_secs(15))
+            .user_agent("lorelei/0.10")
             .build()?;
         #[cfg(not(target_os = "android"))]
         let media_base = crate::media::MediaServer::start(data_dir.join("audio")).ok().map(|s| s.base);
@@ -215,6 +221,7 @@ impl AppState {
             secrets,
             ai: RwLock::new(ai),
             http,
+            llm_http,
             platform: std::env::consts::OS,
             media_base,
             lang_voice: Mutex::new(HashMap::new()),
@@ -653,7 +660,7 @@ pub async fn segment_entry_pub(state: &AppState, doc_id: &str, i: usize, voice: 
 
 /// Voices indexed by segment `role` for documents with a cast (podcasts, Character Voices).
 /// The Rust twin of `kit.speakers_for` in the reference.
-pub fn speakers_for(state: &AppState, meta: &Value) -> Option<Vec<String>> {
+pub fn speakers_for_row(store: &Store, meta: &Value) -> Option<Vec<String>> {
     let extra = meta.get("extra").cloned().unwrap_or(Value::Null);
     let list = |v: Option<&Value>| -> Option<Vec<String>> {
         let arr = v?.as_array()?;
@@ -661,13 +668,18 @@ pub fn speakers_for(state: &AppState, meta: &Value) -> Option<Vec<String>> {
         (!out.is_empty()).then_some(out)
     };
     if meta.get("kind").and_then(|k| k.as_str()) == Some("podcast") {
-        return list(extra.get("hosts")).filter(|h| h.len() >= 2).or_else(|| list(state.settings().get("podcast_voices")));
+        let fallback = store.settings().ok().and_then(|s| list(s.get("podcast_voices")));
+        return list(extra.get("hosts")).filter(|h| h.len() >= 2).or(fallback);
     }
     let cast = extra.get("cast")?;
     if cast.get("enabled").and_then(|e| e.as_bool()) == Some(true) {
         return list(cast.get("voices"));
     }
     None
+}
+
+pub fn speakers_for(state: &AppState, meta: &Value) -> Option<Vec<String>> {
+    speakers_for_row(&state.store, meta)
 }
 
 fn doc_or_404(state: &AppState, doc_id: &str) -> Result<(Value, segment::Body), ApiResponse> {
@@ -809,9 +821,10 @@ async fn segment_get(state: &AppState, doc_id: &str, i: &str, voice: &str, prefe
         return err(404, "No such segment.");
     }
     let v = voice_for_doc(state, &meta, &body, voice).await;
+    let speakers = speakers_for(state, &meta);
     let core = state.core();
-    core.engine.prefetch(&body, index + 1, &v, prefetch.clamp(0, 6) as usize, None);
-    let entry = core.engine.segment_audio(&body, index, &v, None).await;
+    core.engine.prefetch(&body, index + 1, &v, prefetch.clamp(0, 6) as usize, speakers.clone());
+    let entry = core.engine.segment_audio(&body, index, &v, speakers.as_deref()).await;
     let mut value = match entry {
         Ok(e) => serde_json::to_value(&e).unwrap_or(Value::Null),
         Err(e) => {
@@ -845,10 +858,11 @@ async fn ready(state: &AppState, doc_id: &str, start: i64, n: i64, voice: &str) 
         return err(400, "Bad voice id.");
     }
     let v = voice_for_doc(state, &meta, &body, voice).await;
+    let speakers = speakers_for(state, &meta);
     let core = state.core();
     let start = start.max(0) as usize;
     let end = (start + n.clamp(1, 400) as usize).min(body.segments.len());
-    let states: Vec<&str> = (start..end).map(|j| core.engine.peek(&body, j, &v, None)).collect();
+    let states = core.engine.peek_range(&body, start, end, &v, speakers.as_deref());
     json_ok(json!({ "start": start, "states": states }))
 }
 
@@ -1122,14 +1136,16 @@ pub fn open_external(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| format!("Could not open the browser ({e})."))
 }
 
-/// Open an exported MP3 (or reveal it) with the system's own handler.
+/// Open an exported MP3 or plugin export file (e.g., notes Markdown) with the system handler.
 #[tauri::command]
 pub fn open_export(state: tauri::State<'_, Arc<AppState>>, path: String) -> Result<(), String> {
     let exports = state.store.exports_dir();
+    let features = state.data_dir.join("features");
     let candidate = PathBuf::from(&path);
     let canonical = candidate.canonicalize().map_err(|_| "That file is not there any more.".to_string())?;
-    let root = exports.canonicalize().unwrap_or(exports);
-    if !canonical.starts_with(&root) {
+    let exports_root = exports.canonicalize().unwrap_or(exports);
+    let features_root = features.canonicalize().unwrap_or(features);
+    if !canonical.starts_with(&exports_root) && !canonical.starts_with(&features_root) {
         return Err("Only exported files can be opened.".into());
     }
     tauri_plugin_opener::open_path(canonical, None::<&str>).map_err(|e| format!("Could not open that file ({e})."))
@@ -1253,5 +1269,31 @@ mod tests {
         let texts: Vec<&str> = body.segments.iter().map(|s| s.text.as_str()).collect();
         assert!(texts.iter().any(|t| t.contains("dark and stormy night")), "{texts:?}");
         assert!(texts.iter().any(|t| t.contains("Then it cleared.")), "{texts:?}");
+    }
+
+    #[test]
+    fn speakers_for_row_resolves_podcasts_and_enabled_casts_only() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        let v0 = "11111111111111111111111111111111";
+        let v1 = "22222222222222222222222222222222";
+        let v2 = "33333333333333333333333333333333";
+        let pod = json!({
+            "kind": "podcast",
+            "extra": { "hosts": [v0, v1] }
+        });
+        assert_eq!(speakers_for_row(&store, &pod), Some(vec![v0.into(), v1.into()]));
+
+        let cast_on = json!({
+            "kind": "epub",
+            "extra": { "cast": { "enabled": true, "voices": [v0, v1, v2] } }
+        });
+        assert_eq!(speakers_for_row(&store, &cast_on), Some(vec![v0.into(), v1.into(), v2.into()]));
+
+        let cast_off = json!({
+            "kind": "epub",
+            "extra": { "cast": { "enabled": false, "voices": [v0, v1] } }
+        });
+        assert_eq!(speakers_for_row(&store, &cast_off), None);
     }
 }
