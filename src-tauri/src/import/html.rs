@@ -47,6 +47,8 @@ pub struct DropRules {
     pub classes: Vec<String>,
 }
 
+const MAX_DOM_DEPTH: usize = 256;
+
 impl DropRules {
     /// EPUB boilerplate: Gutenberg wrappers, navigation and TOC pages.
     pub fn epub() -> Self {
@@ -57,7 +59,7 @@ impl DropRules {
         }
     }
 
-    fn drops_element(&self, el: &ElementRef<'_>) -> bool {
+    pub(crate) fn drops_element(&self, el: &ElementRef<'_>) -> bool {
         let name = el.value().name();
         if CLUTTER_TAGS.contains(&name) {
             return true;
@@ -66,7 +68,12 @@ impl DropRules {
             return true;
         }
         if name == "a" {
-            let typ = el.value().attr("type").or_else(|| el.value().attr("role")).unwrap_or("");
+            let typ = el
+                .value()
+                .attr("epub:type")
+                .or_else(|| el.value().attr("type"))
+                .or_else(|| el.value().attr("role"))
+                .unwrap_or("");
             if typ.contains("noteref") || typ.contains("doc-noteref") {
                 return true;
             }
@@ -87,7 +94,10 @@ impl DropRules {
 
 /// Collect the text of a subtree the way `get_text(sep)` does: every text node in
 /// document order, joined by `sep`. `<br>` becomes a newline when `br_breaks`.
-fn collect_text(node: &NodeRef<'_, Node>, rules: &DropRules, br_breaks: bool, out: &mut Vec<String>) {
+fn collect_text(node: &NodeRef<'_, Node>, rules: &DropRules, br_breaks: bool, out: &mut Vec<String>, depth: usize) {
+    if depth >= MAX_DOM_DEPTH {
+        return;
+    }
     for child in node.children() {
         match child.value() {
             Node::Text(t) => out.push(t.text.to_string()),
@@ -103,7 +113,7 @@ fn collect_text(node: &NodeRef<'_, Node>, rules: &DropRules, br_breaks: bool, ou
                     }
                     continue;
                 }
-                collect_text(&child, rules, br_breaks, out);
+                collect_text(&child, rules, br_breaks, out, depth + 1);
             }
             _ => {}
         }
@@ -112,21 +122,32 @@ fn collect_text(node: &NodeRef<'_, Node>, rules: &DropRules, br_breaks: bool, ou
 
 fn element_text(el: &ElementRef<'_>, rules: &DropRules) -> String {
     let mut parts = Vec::new();
-    collect_text(el, rules, false, &mut parts);
+    collect_text(el, rules, false, &mut parts, 0);
     clean(&parts.join(" "))
 }
 
-/// True when the document has any of the tags the modern walk understands.
-fn has_block_tags(root: &NodeRef<'_, Node>) -> bool {
-    for child in root.descendants() {
-        if let Some(el) = child.value().as_element() {
-            if matches!(el.name(), "p" | "h1" | "h2" | "h3" | "li" | "blockquote") {
-                return true;
-            }
+/// True when the document has any of the tags the modern walk understands outside clutter.
+fn has_block_tags(root: &NodeRef<'_, Node>, rules: &DropRules, depth: usize) -> bool {
+    if depth >= MAX_DOM_DEPTH {
+        return false;
+    }
+    for child in root.children() {
+        let Node::Element(el) = child.value() else { continue };
+        let elref = ElementRef::wrap(child).expect("element");
+        if rules.drops_element(&elref) {
+            continue;
+        }
+        if matches!(el.name(), "p" | "h1" | "h2" | "h3" | "li" | "blockquote") {
+            return true;
+        }
+        if has_block_tags(&child, rules, depth + 1) {
+            return true;
         }
     }
     false
 }
+
+static BR_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n[ \t]*\n").unwrap());
 
 /// Old-school pages (tables, `<font>`, paragraphs split by `<br><br>`): find the
 /// densest text container and split it on blank lines.
@@ -137,22 +158,28 @@ fn br_paragraphs(html: &Html, rules: &DropRules) -> Vec<Block> {
         if !matches!(el.value().name(), "td" | "div" | "article" | "main" | "body" | "font") {
             continue;
         }
-        let text = element_text(&el, rules);
-        let n = text.chars().count();
+        if rules.drops_element(&el) {
+            continue;
+        }
         let inner = el
             .descendent_elements()
             .filter(|e| matches!(e.value().name(), "td" | "div"))
             .count();
-        if best.as_ref().map(|(_, len)| n > *len).unwrap_or(true) && inner < 6 {
+        if inner >= 6 {
+            continue;
+        }
+        let text = element_text(&el, rules);
+        let n = text.chars().count();
+        if best.as_ref().map(|(_, len)| n > *len).unwrap_or(true) {
             best = Some((child, n));
         }
     }
     let Some((node, _)) = best else { return Vec::new() };
     let mut parts = Vec::new();
-    collect_text(&node, rules, true, &mut parts);
+    collect_text(&node, rules, true, &mut parts, 0);
     let raw = parts.join("");
     let mut out: Vec<Block> = Vec::new();
-    for para in raw.split("\n\n") {
+    for para in BR_SPLIT.split(&raw) {
         let p = clean(para);
         if p.chars().count() <= 1 {
             continue;
@@ -201,7 +228,11 @@ fn walk_blocks(
     rules: &DropRules,
     inside_quote_or_list: bool,
     out: &mut Vec<Block>,
+    depth: usize,
 ) {
+    if depth >= MAX_DOM_DEPTH {
+        return;
+    }
     for child in node.children() {
         let Node::Element(el) = child.value() else { continue };
         let elref = ElementRef::wrap(child).expect("element");
@@ -217,10 +248,9 @@ fn walk_blocks(
             _ => None,
         };
         if let Some(kind) = block_kind {
-            // BeautifulSoup's find_all skips a <p> that lives inside a
-            // blockquote or list item: the parent already carries its text.
-            let skip_nested_p = name == "p" && inside_quote_or_list;
-            if !skip_nested_p {
+            // A parent blockquote or list item already collects all text inside it, so do
+            // not re-emit nested blocks inside it (avoids duplicating nested <li>/<p>/<blockquote>).
+            if !inside_quote_or_list {
                 let txt = element_text(&elref, rules);
                 if txt.chars().count() >= 2 {
                     let block = match kind {
@@ -232,15 +262,20 @@ fn walk_blocks(
                     out.push(block);
                 }
             }
+            if matches!(name, "blockquote" | "li" | "p" | "pre" | "h1" | "h2" | "h3" | "h4") {
+                continue;
+            }
         }
-        let child_inside = inside_quote_or_list || name == "blockquote" || name == "li";
-        walk_blocks(&child, rules, child_inside, out);
+        walk_blocks(&child, rules, inside_quote_or_list, out, depth + 1);
     }
 }
 
-/// True when the document has an `<h1>`/`<h2>`/`<h3>` outside the dropped clutter.
-pub(crate) fn has_heading(html: &str, rules: &DropRules) -> bool {
-    fn search(node: &NodeRef<'_, Node>, rules: &DropRules) -> bool {
+/// True when a parsed document has an `<h1>`/`<h2>`/`<h3>` outside dropped clutter.
+pub(crate) fn has_heading_doc(soup: &Html, rules: &DropRules) -> bool {
+    fn search(node: &NodeRef<'_, Node>, rules: &DropRules, depth: usize) -> bool {
+        if depth >= MAX_DOM_DEPTH {
+            return false;
+        }
         for child in node.children() {
             let Node::Element(el) = child.value() else { continue };
             let elref = ElementRef::wrap(child).expect("element");
@@ -250,34 +285,39 @@ pub(crate) fn has_heading(html: &str, rules: &DropRules) -> bool {
             if matches!(el.name(), "h1" | "h2" | "h3") {
                 return true;
             }
-            if search(&child, rules) {
+            if search(&child, rules, depth + 1) {
                 return true;
             }
         }
         false
     }
-    let soup = Html::parse_document(html);
-    search(&soup.tree.root(), rules)
+    search(&soup.tree.root(), rules, 0)
 }
 
-/// The `<br><br>` reader on its own, for pages with no usable `<p>` text.
-pub(crate) fn br_paragraph_blocks(html: &str, rules: &DropRules) -> Vec<Block> {
-    let soup = Html::parse_document(html);
+/// The `<br><br>` reader on a pre-parsed document, for pages with no usable `<p>` text.
+pub(crate) fn br_paragraph_blocks_doc(soup: &Html, rules: &DropRules) -> Vec<Block> {
     let mut rules = rules.clone();
     rules.drop_tables = false; // layout tables hold the text on such pages
-    br_paragraphs(&soup, &rules)
+    br_paragraphs(soup, &rules)
 }
 
-pub(crate) fn html_blocks(html: &str, rules: &DropRules) -> Vec<Block> {
-    let soup = Html::parse_document(html);
+/// Extract blocks from a pre-parsed `Html` document (avoids re-parsing when callers inspect the DOM).
+pub(crate) fn html_blocks_doc(soup: &Html, rules: &DropRules) -> Vec<Block> {
     let root = soup.tree.root();
-    if !has_block_tags(&root) {
+    if !has_block_tags(&root, rules, 0) {
         let mut rules = rules.clone();
         rules.drop_tables = false; // layout tables hold the text on such pages
-        return br_paragraphs(&soup, &rules);
+        return br_paragraphs(soup, &rules);
     }
     let mut blocks = Vec::new();
-    walk_blocks(&root, rules, false, &mut blocks);
+    walk_blocks(&root, rules, false, &mut blocks, 0);
+    blocks
+}
+
+/// Extract blocks directly from a single element subtree (for readability main-content picks).
+pub(crate) fn element_blocks(node: &NodeRef<'_, Node>, rules: &DropRules) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    walk_blocks(node, rules, false, &mut blocks, 0);
     blocks
 }
 
@@ -306,6 +346,9 @@ pub(crate) fn head_text(text: &str) -> String {
     text.chars().take(90).collect()
 }
 
+static TITLE_SEL: LazyLock<scraper::Selector> =
+    LazyLock::new(|| scraper::Selector::parse("title").expect("selector"));
+
 pub fn from_html(raw: &[u8], title: &str) -> ImportResult<Doc> {
     let html = decode_html(raw);
     let soup = Html::parse_document(&html);
@@ -314,7 +357,7 @@ pub fn from_html(raw: &[u8], title: &str) -> ImportResult<Doc> {
     } else {
         let doc_title = soup
             .root_element()
-            .select(&scraper::Selector::parse("title").expect("selector"))
+            .select(&TITLE_SEL)
             .next()
             .map(|e| clean(&e.text().collect::<String>()))
             .unwrap_or_default();
@@ -324,7 +367,7 @@ pub fn from_html(raw: &[u8], title: &str) -> ImportResult<Doc> {
             doc_title
         }
     };
-    let blocks = html_blocks(&html, &DropRules::default());
+    let blocks = html_blocks_doc(&soup, &DropRules::default());
     if blocks.is_empty() {
         return Err(ImportError::new("No readable text found in that page."));
     }
@@ -333,6 +376,10 @@ pub fn from_html(raw: &[u8], title: &str) -> ImportResult<Doc> {
 
 /// Decode HTML bytes: BOM, then the declared charset, then UTF-8, then windows-1252.
 pub(crate) fn decode_html(raw: &[u8]) -> String {
+    if let Some((encoding, bom_len)) = encoding_rs::Encoding::for_bom(raw) {
+        let (text, _, _) = encoding.decode(&raw[bom_len..]);
+        return text.into_owned();
+    }
     if let Some(enc) = sniff_charset(raw) {
         if let Some(encoding) = encoding_rs::Encoding::for_label(enc.as_bytes()) {
             let (text, _, _) = encoding.decode(raw);

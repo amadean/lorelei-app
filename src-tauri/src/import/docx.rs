@@ -6,7 +6,7 @@
 //! `word/styles.xml`.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use quick_xml::events::Event;
 use quick_xml::Reader;
@@ -14,13 +14,12 @@ use zip::ZipArchive;
 
 use super::html::blocks_to_chapters;
 use super::model::{Block, Doc, DocKind, ImportError, ImportResult};
+use super::net::{read_zip_limited, MAX_ZIP_ENTRY_BYTES, MAX_ZIP_TOTAL_BYTES};
 use super::text::clean;
 
-fn read_entry(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<Vec<u8>> {
-    let mut buf = Vec::new();
-    let mut f = archive.by_name(name).ok()?;
-    f.read_to_end(&mut buf).ok()?;
-    Some(buf)
+fn read_entry(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str, budget: &mut u64) -> Option<Vec<u8>> {
+    let f = archive.by_name(name).ok()?;
+    read_zip_limited(f, MAX_ZIP_ENTRY_BYTES, budget).ok()
 }
 
 fn attr_value(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
@@ -51,77 +50,88 @@ fn parse_document(xml: &str) -> Vec<Paragraph> {
     reader.config_mut().trim_text(false);
     let mut stack: Vec<String> = Vec::new();
     let mut paras: Vec<Paragraph> = Vec::new();
-    let mut cur: Option<(usize, Paragraph)> = None;
+    // Stack of open `<w:p>` elements so nested textbox paragraphs never clobber an outer `<w:p>`.
+    let mut open_paras: Vec<(usize, Paragraph)> = Vec::new();
     let mut in_text = 0usize;
+    let mut in_fallback = 0usize;
 
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
                 let name = String::from_utf8_lossy(e.name().local_name().as_ref()).to_string();
-                match name.as_str() {
-                    "p" => {
-                        let in_table = stack.iter().any(|s| s == "tbl");
-                        cur = Some((stack.len(), Paragraph { in_table, ..Paragraph::default() }));
-                    }
-                    "pStyle" => {
-                        if let (Some((_, p)), Some(val)) = (cur.as_mut(), attr_value(&e, "val")) {
-                            p.style_id = val;
+                if name == "Fallback" {
+                    in_fallback += 1;
+                } else if in_fallback == 0 {
+                    match name.as_str() {
+                        "p" => {
+                            let in_table = stack.iter().any(|s| s == "tbl");
+                            open_paras.push((stack.len(), Paragraph { in_table, ..Paragraph::default() }));
                         }
-                    }
-                    "t" => in_text += 1,
-                    "tab" => {
-                        if let Some((_, p)) = cur.as_mut() {
-                            p.text.push('\t');
+                        "pStyle" => {
+                            if let (Some((_, p)), Some(val)) = (open_paras.last_mut(), attr_value(&e, "val")) {
+                                p.style_id = val;
+                            }
                         }
-                    }
-                    "br" | "cr" => {
-                        if let Some((_, p)) = cur.as_mut() {
-                            p.text.push('\n');
+                        "t" => in_text += 1,
+                        "tab" => {
+                            if let Some((_, p)) = open_paras.last_mut() {
+                                p.text.push('\t');
+                            }
                         }
+                        "br" | "cr" => {
+                            if let Some((_, p)) = open_paras.last_mut() {
+                                p.text.push('\n');
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
                 stack.push(name);
             }
             Ok(Event::Empty(e)) => {
-                let name = String::from_utf8_lossy(e.name().local_name().as_ref()).to_string();
-                match name.as_str() {
-                    "pStyle" => {
-                        if let (Some((_, p)), Some(val)) = (cur.as_mut(), attr_value(&e, "val")) {
-                            p.style_id = val;
+                if in_fallback == 0 {
+                    let name = String::from_utf8_lossy(e.name().local_name().as_ref()).to_string();
+                    match name.as_str() {
+                        "pStyle" => {
+                            if let (Some((_, p)), Some(val)) = (open_paras.last_mut(), attr_value(&e, "val")) {
+                                p.style_id = val;
+                            }
                         }
-                    }
-                    "tab" => {
-                        if let Some((_, p)) = cur.as_mut() {
-                            p.text.push('\t');
+                        "tab" => {
+                            if let Some((_, p)) = open_paras.last_mut() {
+                                p.text.push('\t');
+                            }
                         }
-                    }
-                    "br" | "cr" => {
-                        if let Some((_, p)) = cur.as_mut() {
-                            p.text.push('\n');
+                        "br" | "cr" => {
+                            if let Some((_, p)) = open_paras.last_mut() {
+                                p.text.push('\n');
+                            }
                         }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
             Ok(Event::Text(t)) => {
-                if in_text > 0 {
-                    if let Some((_, p)) = cur.as_mut() {
+                if in_fallback == 0 && in_text > 0 {
+                    if let Some((_, p)) = open_paras.last_mut() {
                         p.text.push_str(&text_of(&t));
                     }
                 }
             }
             Ok(Event::End(e)) => {
                 let name = String::from_utf8_lossy(e.name().local_name().as_ref()).to_string();
-                if name == "t" && in_text > 0 {
-                    in_text -= 1;
-                }
-                if name == "p" {
-                    if let Some((depth, p)) = cur.take() {
-                        if stack.len() == depth + 1 {
-                            paras.push(p);
-                        } else {
-                            cur = Some((depth, p));
+                if name == "Fallback" && in_fallback > 0 {
+                    in_fallback -= 1;
+                } else if in_fallback == 0 {
+                    if name == "t" && in_text > 0 {
+                        in_text -= 1;
+                    }
+                    if name == "p" {
+                        if let Some((depth, _)) = open_paras.last() {
+                            if stack.len() == *depth + 1 {
+                                let (_, p) = open_paras.pop().unwrap();
+                                paras.push(p);
+                            }
                         }
                     }
                 }
@@ -142,11 +152,18 @@ fn parse_styles(xml: &str) -> HashMap<String, String> {
     let mut current: Option<String> = None;
     loop {
         match reader.read_event() {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            Ok(Event::Start(e)) => {
                 let name = e.name().local_name();
                 if name.as_ref() == b"style" {
                     current = attr_value(&e, "styleId");
                 } else if name.as_ref() == b"name" {
+                    if let (Some(id), Some(val)) = (current.clone(), attr_value(&e, "val")) {
+                        map.entry(id).or_insert(val);
+                    }
+                }
+            }
+            Ok(Event::Empty(e)) => {
+                if e.name().local_name().as_ref() == b"name" {
                     if let (Some(id), Some(val)) = (current.clone(), attr_value(&e, "val")) {
                         map.entry(id).or_insert(val);
                     }
@@ -218,10 +235,13 @@ fn style_name(styles: &HashMap<String, String>, id: &str) -> String {
 pub fn from_docx(data: &[u8], filename: &str) -> ImportResult<Doc> {
     let mut archive =
         ZipArchive::new(Cursor::new(data)).map_err(|_| ImportError::new("Could not open that Word file (PackageNotFoundError)."))?;
-    let document = read_entry(&mut archive, "word/document.xml")
+    let mut budget = MAX_ZIP_TOTAL_BYTES;
+    let document = read_entry(&mut archive, "word/document.xml", &mut budget)
         .ok_or_else(|| ImportError::new("Could not open that Word file (PackageNotFoundError)."))?;
-    let styles = read_entry(&mut archive, "word/styles.xml").map(|b| parse_styles(&String::from_utf8_lossy(&b))).unwrap_or_default();
-    let (mut title, author) = read_entry(&mut archive, "docProps/core.xml")
+    let styles = read_entry(&mut archive, "word/styles.xml", &mut budget)
+        .map(|b| parse_styles(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default();
+    let (mut title, author) = read_entry(&mut archive, "docProps/core.xml", &mut budget)
         .map(|b| parse_core(&String::from_utf8_lossy(&b)))
         .unwrap_or_default();
 
