@@ -175,14 +175,43 @@ fn put_prefs(kit: &Kit, body: &Value) -> Reply {
         Ok(c) => c,
         Err(message) => return Reply::err(422, message),
     };
-    let mut cur = prefs(kit);
-    for (k, v) in clean {
-        cur.insert(k, v);
+    let saved = kit.store().tx(|c| {
+        use rusqlite::OptionalExtension;
+        let full_key = format!("display:{KEY}");
+        let raw: Option<String> = c
+            .query_row("select v from settings where k = ?1", [&full_key], |r| r.get(0))
+            .optional()?;
+        let stored_map = match raw.and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
+            Some(Value::Object(m)) => m,
+            _ => Map::new(),
+        };
+        let mut cur = defaults();
+        for (k, v) in stored_map {
+            if !cur.contains_key(&k) {
+                continue;
+            }
+            let mut one = Map::new();
+            one.insert(k, v);
+            if let Ok(ok_one) = validate(&Value::Object(one)) {
+                for (ck, cv) in ok_one {
+                    cur.insert(ck, cv);
+                }
+            }
+        }
+        for (k, v) in clean {
+            cur.insert(k, v);
+        }
+        let encoded = serde_json::to_string(&Value::Object(cur.clone())).unwrap_or_else(|_| "{}".into());
+        c.execute(
+            "insert or replace into settings (k, v) values (?1, ?2)",
+            rusqlite::params![full_key, encoded],
+        )?;
+        Ok(cur)
+    });
+    match saved {
+        Ok(cur) => Reply::ok(json!({ "prefs": cur })),
+        Err(_) => Reply::err(500, "The display settings could not be saved. Try again."),
     }
-    if kit.kv_set("display", KEY, &Value::Object(cur.clone())).is_err() {
-        return Reply::err(500, "The display settings could not be saved. Try again.");
-    }
-    Reply::ok(json!({ "prefs": cur }))
 }
 
 #[cfg(test)]

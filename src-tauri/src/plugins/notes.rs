@@ -126,13 +126,6 @@ fn row_by_id(kit: &Kit, id: &str) -> Result<Option<Note>, String> {
     })
 }
 
-fn row_by_range(kit: &Kit, doc: &str, para: i64, start: i64, end: i64) -> Result<Option<Note>, String> {
-    kit.with_db(|c| {
-        let sql = format!("{SELECT} where doc = ?1 and para = ?2 and \"start\" = ?3 and \"end\" = ?4");
-        c.query_row(&sql, params![doc, para, start, end], row_from).optional()
-    })
-}
-
 /// `_query`: the rows, narrowed by `q` over the quote and the note (case-insensitive).
 fn query(kit: &Kit, doc: Option<&str>, q: &str) -> Result<Vec<Note>, String> {
     let needle = q.trim().to_lowercase();
@@ -450,15 +443,26 @@ fn export_all(kit: &Kit, q: &str) -> Reply {
         Ok(m) => m,
         Err(reply) => return reply,
     };
-    let rows = match query(kit, None, q) {
+    let needle = q.trim().to_lowercase();
+    let rows = match query_rows(kit, None) {
         Ok(r) => r,
         Err(_) => return Reply::err(500, "The notes could not be read. Try again."),
     };
     let mut groups: BTreeMap<String, Vec<Note>> = BTreeMap::new();
     for row in rows {
-        if by_id.contains_key(&row.doc) {
-            groups.entry(row.doc.clone()).or_default().push(row);
+        let Some(meta) = by_id.get(&row.doc) else { continue };
+        if !needle.is_empty() {
+            let title = meta.get("title").and_then(|v| v.as_str()).unwrap_or("");
+            let author = meta.get("author").and_then(|v| v.as_str()).unwrap_or("");
+            if !contains(title, &needle)
+                && !contains(author, &needle)
+                && !contains(&row.text, &needle)
+                && !contains(&row.note, &needle)
+            {
+                continue;
+            }
         }
+        groups.entry(row.doc.clone()).or_default().push(row);
     }
     if groups.is_empty() {
         return Reply::err(404, "There are no highlights to export yet.");
@@ -550,61 +554,45 @@ fn create(kit: &Kit, body: &Value) -> Reply {
         Err(m) => return Reply::err(400, m),
     };
     let now = crate::store::now();
-    let existing = match row_by_range(kit, &doc, para, start, end) {
-        Ok(r) => r,
+    let has_color = payload.contains_key("color");
+    let kept: String = text.chars().take(MAX_TEXT).collect();
+    let saved = kit.store().tx(|c| {
+        let existing = c
+            .query_row(
+                &format!("{SELECT} where doc = ?1 and para = ?2 and \"start\" = ?3 and \"end\" = ?4"),
+                params![doc, para, start, end],
+                row_from,
+            )
+            .optional()?;
+        let (row, created) = if let Some(old) = existing {
+            let color = if has_color { color } else { old.color.clone() };
+            let note = if note.is_empty() { old.note.clone() } else { note };
+            c.execute(
+                "update notes_items set color = ?1, note = ?2, updated = ?3 where id = ?4",
+                params![color, note, now, old.id],
+            )?;
+            let updated = c.query_row(&format!("{SELECT} where id = ?1"), [&old.id], row_from)?;
+            (updated, false)
+        } else {
+            let mut bytes = [0u8; 8];
+            crate::store::getrandom(&mut bytes);
+            let id = format!("n{}", hex::encode(bytes));
+            c.execute(
+                "insert into notes_items (id, doc, para, \"start\", \"end\", text, note, color, created, updated) \
+                 values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, doc, para, start, end, kept, note, color, now, now],
+            )?;
+            let inserted = c.query_row(&format!("{SELECT} where id = ?1"), [&id], row_from)?;
+            (inserted, true)
+        };
+        let count: i64 = c.query_row("select count(*) from notes_items where doc = ?1", [&doc], |r| r.get(0))?;
+        Ok((row, created, count as usize))
+    });
+    let (row, created, count) = match saved {
+        Ok(v) => v,
         Err(_) => return Reply::err(500, "The notes could not be saved. Try again."),
     };
-    let (row, created) = if let Some(old) = existing {
-        // the same range again: re-color it, or hand back the existing highlight
-        let color = if payload.contains_key("color") { color } else { old.color.clone() };
-        let note = if note.is_empty() { old.note.clone() } else { note };
-        if kit
-            .with_db(|c| {
-                c.execute(
-                    "update notes_items set color = ?1, note = ?2, updated = ?3 where id = ?4",
-                    params![color, note, now, old.id],
-                )
-                .map(|_| ())
-            })
-            .is_err()
-        {
-            return Reply::err(500, "The notes could not be saved. Try again.");
-        }
-        let Some(row) = (match row_by_id(kit, &old.id) {
-            Ok(r) => r,
-            Err(_) => None,
-        }) else {
-            return Reply::err(500, "The notes could not be saved. Try again.");
-        };
-        (row, false)
-    } else {
-        let mut bytes = [0u8; 8];
-        crate::store::getrandom(&mut bytes);
-        let id = format!("n{}", hex::encode(bytes));
-        let kept: String = text.chars().take(MAX_TEXT).collect();
-        if kit
-            .with_db(|c| {
-                c.execute(
-                    "insert into notes_items (id, doc, para, \"start\", \"end\", text, note, color, created, updated) \
-                     values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![id, doc, para, start, end, kept, note, color, now, now],
-                )
-                .map(|_| ())
-            })
-            .is_err()
-        {
-            return Reply::err(500, "The notes could not be saved. Try again.");
-        }
-        let Some(row) = (match row_by_id(kit, &id) {
-            Ok(r) => r,
-            Err(_) => None,
-        }) else {
-            return Reply::err(500, "The notes could not be saved. Try again.");
-        };
-        (row, true)
-    };
     let chapters = chapter_titles(&body);
-    let count = query_rows(kit, Some(&doc)).map(|r| r.len()).unwrap_or(0);
     Reply::ok(json!({
         "ok": true,
         "created": created,
@@ -722,10 +710,6 @@ The geometry of four dimensions had interested him deeply.";
         let doc = crate::import::from_text(text, title, "paste").unwrap();
         let row = kit.save_new_doc(&doc, None).unwrap();
         row["id"].as_str().unwrap().to_string()
-    }
-
-    fn para_text(kit: &Kit, id: &str, i: usize) -> String {
-        kit.doc(id).unwrap().1.paras[i].text.clone()
     }
 
     fn first_para(kit: &Kit, id: &str) -> (usize, String) {

@@ -66,7 +66,7 @@ impl Http {
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(timeout))
                 .connect_timeout(Duration::from_secs(8))
-                .redirect(reqwest::redirect::Policy::limited(10))
+                .redirect(crate::import::net::safe_redirect_policy())
                 .build()
                 .expect("http client"),
         }
@@ -78,6 +78,8 @@ impl Fetcher for Http {
         let client = self.client.clone();
         let url = url.to_string();
         Box::pin(async move {
+            let parsed = crate::import::net::check_url(&url)?;
+            crate::import::net::check_url_dns(&parsed).await?;
             let response = client
                 .get(&url)
                 .header(reqwest::header::USER_AGENT, crate::import::web::BOT_UA)
@@ -88,7 +90,7 @@ impl Fetcher for Http {
             if status != 200 {
                 return Err(format!("{} answered HTTP {}.", host_of(&url), status));
             }
-            response.bytes().await.map(|b| b.to_vec()).map_err(|e| format!("{} did not answer ({}).", host_of(&url), e.without_url()))
+            crate::import::net::read_bytes_limited(response, crate::import::net::MAX_BOOK_BYTES).await
         })
     }
 }
@@ -111,6 +113,14 @@ fn cached(key: &str) -> Option<Value> {
 
 fn cache_put(key: &str, value: Value) {
     if let Ok(mut map) = CACHE.lock() {
+        if map.len() >= 128 {
+            map.retain(|_, (at, _)| at.elapsed() < TTL);
+            if map.len() >= 128 {
+                if let Some(oldest) = map.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone()) {
+                    map.remove(&oldest);
+                }
+            }
+        }
         map.insert(key.to_string(), (Instant::now(), value));
     }
 }
@@ -126,15 +136,21 @@ fn cache_file(kit: &Kit) -> std::path::PathBuf {
     kit.feature_dir("explore").join("home.json")
 }
 
-fn disk_home(kit: &Kit) -> Option<Value> {
+fn disk_home(kit: &Kit) -> Option<(f64, Value)> {
     let raw = std::fs::read_to_string(cache_file(kit)).ok()?;
     let parsed: Value = serde_json::from_str(&raw).ok()?;
-    parsed.get("data").cloned()
+    let at = parsed.get("at").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let data = parsed.get("data")?.clone();
+    Some((at, data))
 }
 
 fn store_home(kit: &Kit, value: &Value) {
     let raw = json!({ "at": crate::store::now(), "data": value });
-    let _ = std::fs::write(cache_file(kit), raw.to_string());
+    let path = cache_file(kit);
+    let tmp = path.with_extension("tmp");
+    if std::fs::write(&tmp, raw.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
 }
 
 // ---------------------------------------------------------------- parsers
@@ -391,7 +407,7 @@ pub fn parse_archive_sections(meta: &Value, identifier: &str) -> Vec<Value> {
             track,
             json!({
                 "title": clean(f.get("title").and_then(|v| v.as_str()).unwrap_or(fallback)),
-                "url": format!("{IA}/download/{identifier}/{}", quote_path(name)),
+                "url": format!("{IA}/download/{}/{}", quote_component(identifier), quote_path(name)),
                 "duration": seconds(f.get("length")),
                 "readers": [],
             }),
@@ -420,7 +436,7 @@ pub fn parse_archive_search(data: &Value) -> Vec<Value> {
             "id": ident,
             "title": clean(d.get("title").and_then(|v| v.as_str()).unwrap_or(ident)),
             "author": clean(creator),
-            "cover": format!("{IA}/services/img/{ident}"),
+            "cover": format!("{IA}/services/img/{}", quote_component(ident)),
             "downloads": d.get("downloads").cloned().unwrap_or(Value::Null),
         }));
     }
@@ -472,6 +488,7 @@ fn round1(x: f64) -> f64 {
 
 /// Seconds from a number or an `h:mm:ss` / `mm:ss` string.
 pub fn seconds(value: Option<&Value>) -> f64 {
+    static PLAIN_NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+(\.\d+)?$").unwrap());
     let Some(value) = value else { return 0.0 };
     match value {
         Value::Number(n) => round1(n.as_f64().unwrap_or(0.0)),
@@ -480,7 +497,7 @@ pub fn seconds(value: Option<&Value>) -> f64 {
             if text.is_empty() {
                 return 0.0;
             }
-            if Regex::new(r"^\d+(\.\d+)?$").unwrap().is_match(text) {
+            if PLAIN_NUM.is_match(text) {
                 return round1(text.parse().unwrap_or(0.0));
             }
             let mut total = 0.0;
@@ -690,17 +707,27 @@ async fn build_home_with(f: &dyn Fetcher) -> Value {
     json!({ "shelves": shelves, "genres": genres, "at": crate::store::now() })
 }
 
+fn shelves_empty(data: &Value) -> bool {
+    data["shelves"]
+        .as_array()
+        .map(|shelves| shelves.iter().all(|s| s["items"].as_array().map(|a| a.is_empty()).unwrap_or(true)))
+        .unwrap_or(true)
+}
+
 async fn home(kit: &Kit) -> Reply {
     if let Some(hit) = cached("home") {
         return Reply::ok(hit);
     }
+    if let Some((at, disk)) = disk_home(kit) {
+        let age = crate::store::now() - at;
+        if age >= 0.0 && age < TTL.as_secs_f64() && !shelves_empty(&disk) {
+            cache_put("home", disk.clone());
+            return Reply::ok(disk);
+        }
+    }
     let data = build_home_with(&*HTTP).await;
-    let empty = data["shelves"]
-        .as_array()
-        .map(|shelves| shelves.iter().all(|s| s["items"].as_array().map(|a| a.is_empty()).unwrap_or(true)))
-        .unwrap_or(true);
-    if empty {
-        if let Some(mut stale) = disk_home(kit) {
+    if shelves_empty(&data) {
+        if let Some((_, mut stale)) = disk_home(kit) {
             stale["stale"] = json!(true);
             return Reply::ok(stale);
         }
@@ -826,6 +853,15 @@ async fn add_gutenberg(kit: &Kit, ident: &str, subjects: &[String]) -> Result<Va
     Ok(json!({ "doc": row, "existing": false }))
 }
 
+fn is_standard_ebooks_url(raw: &str) -> bool {
+    let Ok(u) = Url::parse(raw) else { return false };
+    if u.scheme() != "https" {
+        return false;
+    }
+    let Some(host) = u.host_str() else { return false };
+    crate::import::net::is_host_or_sub(&host.to_lowercase(), "standardebooks.org")
+}
+
 async fn se_epub_bytes(f: &dyn Fetcher, url: &str) -> Option<Vec<u8>> {
     static URL_PARAM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"url=([^"'\s]+download-token=[^"'\s]+)"#).unwrap());
     static HREF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"href="([^"]+download-token=[^"]+)""#).unwrap());
@@ -836,6 +872,9 @@ async fn se_epub_bytes(f: &dyn Fetcher, url: &str) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(&body);
     let captured = URL_PARAM.captures(&text).or_else(|| HREF.captures(&text))?;
     let joined = Url::parse(url).ok()?.join(&html_unescape(&captured[1])).ok()?;
+    if !is_standard_ebooks_url(joined.as_str()) {
+        return None;
+    }
     let body2 = f.get(joined.as_str()).await.ok()?;
     body2.starts_with(b"PK").then_some(body2)
 }
@@ -845,15 +884,25 @@ fn html_unescape(text: &str) -> String {
 }
 
 async fn add_standard(kit: &Kit, ident: &str, epub: &str, subjects: &[String]) -> Result<Value, (u16, String)> {
-    let path = Url::parse(ident).ok().map(|u| u.path().trim_end_matches('/').to_string()).unwrap_or_default();
-    if !path.starts_with("/ebooks/") {
+    let path = Url::parse(ident)
+        .or_else(|_| {
+            if ident.starts_with('/') {
+                Url::parse(&format!("{SE}{ident}"))
+            } else {
+                Err(url::ParseError::RelativeUrlWithoutBase)
+            }
+        })
+        .ok()
+        .map(|u| u.path().trim_end_matches('/').to_string())
+        .unwrap_or_default();
+    if !path.starts_with("/ebooks/") || path.contains("..") {
         return Err((400, "That is not a Standard Ebooks book.".to_string()));
     }
     let src = format!("{SE}{path}");
     if let Some(have) = existing_doc(kit, &src) {
         return Ok(json!({ "doc": have, "existing": true }));
     }
-    let url = if epub.starts_with("http") { epub.to_string() } else { se_epub(&path) };
+    let url = if is_standard_ebooks_url(epub) { epub.to_string() } else { se_epub(&path) };
     let http = Http::new(90);
     let mut data = None;
     for attempt in 0..2u64 {
@@ -861,7 +910,9 @@ async fn add_standard(kit: &Kit, ident: &str, epub: &str, subjects: &[String]) -
         if data.is_some() {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(1500 * (attempt + 1))).await;
+        if attempt + 1 < 2 {
+            tokio::time::sleep(Duration::from_millis(1500 * (attempt + 1))).await;
+        }
     }
     let data = data.ok_or((502, "Standard Ebooks did not hand over the file.".to_string()))?;
     let file = format!("{}.epub", path.rsplit('/').next().unwrap_or("book"));
@@ -1007,8 +1058,9 @@ async fn add_librivox(kit: &Kit, ident: &str, mut subjects: Vec<String>) -> Resu
             _ => String::new(),
         };
         author = clean(&creator);
-        cover = format!("{IA}/services/img/{ident}");
-        src = format!("{IA}/details/{ident}");
+        let qid = quote_component(ident);
+        cover = format!("{IA}/services/img/{qid}");
+        src = format!("{IA}/details/{qid}");
         static LV_URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"https?://librivox\.org/[^\s"'<>]+"#).unwrap());
         if let Some(m) = LV_URL.find(md.get("description").and_then(|v| v.as_str()).unwrap_or("")) {
             librivox_url = m.as_str().trim_end_matches('/').to_string();
@@ -1145,7 +1197,8 @@ fn save_position(kit: &Kit, doc_id: &str, body: &Value) -> Reply {
     };
     let last = sections.len().saturating_sub(1) as i64;
     let n = (section as i64).clamp(0, last) as usize;
-    let limit = sections[n].get("duration").and_then(|v| v.as_f64()).unwrap_or(86400.0);
+    let raw_limit = sections[n].get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let limit = if raw_limit > 0.0 { raw_limit } else { 86400.0 };
     let seconds = round1(seconds.clamp(0.0, limit));
     let value = json!({ "section": n, "seconds": seconds, "updated": crate::store::now() });
     let _ = kit.kv_set("explore", &format!("pos:{doc_id}"), &value);
@@ -1256,7 +1309,7 @@ async fn similar(kit: &Kit, doc_id: &str, req: &Request<'_>) -> Reply {
         return Reply::err(404, "That document is not in the library.");
     };
     let limit = req.qn("limit", 12).clamp(1, 24) as usize;
-    let key = format!("similar:{doc_id}");
+    let key = if limit == 12 { format!("similar:{doc_id}") } else { format!("similar:{doc_id}:{limit}") };
     if let Some(hit) = cached(&key) {
         return Reply::ok(hit);
     }
@@ -1666,6 +1719,14 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(got["url"], "https://www.gutenberg.org/cache/epub/1/pg1.cover.medium.jpg");
         assert_eq!(call_q(&kit, "explore/cover", &[("u", "https://evil.example/x.jpg")]).await.0, 400);
+    }
+
+    #[test]
+    fn standard_ebooks_url_rejects_spoofed_hosts_and_http() {
+        assert!(is_standard_ebooks_url("https://standardebooks.org/ebooks/a/b/downloads/x.epub"));
+        assert!(!is_standard_ebooks_url("http://standardebooks.org/ebooks/a/b/downloads/x.epub"));
+        assert!(!is_standard_ebooks_url("https://standardebooks.org.evil.example/ebooks/a/b"));
+        assert!(!is_standard_ebooks_url("https://notstandardebooks.org/ebooks/a/b"));
     }
 
     #[test]

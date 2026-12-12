@@ -24,6 +24,7 @@ use crate::core::fish::{voice_dict, SynthOptions};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 pub fn plugin() -> Plugin {
@@ -147,13 +148,28 @@ fn is_style(s: &str) -> bool {
 
 // ---------------------------------------------------------------- Fish requests
 
-fn http() -> reqwest::Client {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .connect_timeout(Duration::from_secs(10))
-        .user_agent("lorelei/0.1")
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new())
+fn http() -> &'static reqwest::Client {
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .connect_timeout(Duration::from_secs(10))
+            .user_agent("lorelei/0.1")
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    });
+    &CLIENT
+}
+
+fn clone_http() -> &'static reqwest::Client {
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(180))
+            .connect_timeout(Duration::from_secs(15))
+            .user_agent("lorelei/0.1")
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    });
+    &CLIENT
 }
 
 fn fish_base(kit: &Kit) -> String {
@@ -463,7 +479,16 @@ fn mp3_seconds(b: &[u8]) -> Option<f64> {
             let layer = (b[i + 1] >> 1) & 0x03; // 1 = Layer III
             let br_idx = ((b[i + 2] >> 4) & 0x0F) as usize;
             let sr_idx = ((b[i + 2] >> 2) & 0x03) as usize;
+            if ver == 1 {
+                i += 1;
+                continue;
+            }
             if layer == 1 && br_idx != 0 && br_idx != 15 && sr_idx != 3 {
+                // VBR headers (Xing/Info/VBRI) make frame-0 CBR division inaccurate; fall back to client duration.
+                let probe = &b[i..b.len().min(i + 256)];
+                if probe.windows(4).any(|w| w == b"Xing" || w == b"Info" || w == b"VBRI") {
+                    return None;
+                }
                 let mpeg1 = ver == 3;
                 let bitrate = if mpeg1 {
                     [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][br_idx]
@@ -541,13 +566,7 @@ async fn fish_clone(kit: &Kit, title: &str, filename: &str, ext: &str, audio: &[
     push_file(&mut body, &boundary, "voices", filename, mime_for(ext), audio);
     body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(180))
-        .connect_timeout(Duration::from_secs(15))
-        .user_agent("lorelei/0.1")
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
-    let sent = client
+    let sent = clone_http()
         .post(format!("{}/model", fish_base(kit)))
         .bearer_auth(&key)
         .header(reqwest::header::CONTENT_TYPE, format!("multipart/form-data; boundary={boundary}"))
@@ -651,7 +670,7 @@ async fn browse(kit: &Kit, req: &Request<'_>) -> Reply {
     let mine = req.qn("mine", 0) != 0;
     if mine {
         let params = vec![
-            ("page_size".to_string(), FETCH.to_string()),
+            ("page_size".to_string(), PAGE.to_string()),
             ("page_number".to_string(), page.to_string()),
             ("self".to_string(), "true".to_string()),
         ];
@@ -667,21 +686,26 @@ async fn browse(kit: &Kit, req: &Request<'_>) -> Reply {
             it["fav"] = json!(favs.contains(&id));
         }
         let total = d.get("total").and_then(|t| t.as_i64()).unwrap_or(0);
-        let more = items.len() > PAGE as usize;
+        let more = d
+            .get("has_more")
+            .and_then(|v| v.as_bool())
+            .unwrap_or_else(|| items.len() > PAGE as usize || page * PAGE < total);
         let shown: Vec<Value> = items.into_iter().take(PAGE as usize).collect();
         return Reply::ok(json!({"items": shown, "total": total, "page": page, "more": more, "mine": true}));
     }
 
-    let lang = req.q("lang");
-    let gender = req.q("gender");
-    let age = req.q("age");
-    let style = req.q("style");
+    let lang = req.q("lang").trim().to_lowercase();
+    let gender = req.q("gender").trim().to_lowercase();
+    let age = req.q("age").trim().to_lowercase();
+    let style = req.q("style").trim().to_lowercase();
     let q = req.q("q");
     let sort = {
-        let s = req.q("sort");
+        let s = req.q("sort").trim().to_lowercase();
         if s.is_empty() { "popular".to_string() } else { s }
     };
-    let params = params_for(&lang, &gender, &age, &style, &q, &sort, page, FETCH);
+    let filtered = !lang.is_empty() || !gender.is_empty() || !age.is_empty() || !style.is_empty();
+    let fetch_size = if filtered { FETCH } else { PAGE };
+    let params = params_for(&lang, &gender, &age, &style, &q, &sort, page, fetch_size);
     let d = match fish_get(kit, "/model", &params).await {
         Ok(v) => v,
         Err((s, m)) => return Reply::err(s, m),
@@ -713,23 +737,66 @@ async fn browse(kit: &Kit, req: &Request<'_>) -> Reply {
     Reply::ok(json!({"items": items, "total": total, "page": page, "more": more, "mine": false, "filters": Value::Object(filters)}))
 }
 
+fn sanitize_fav_snapshot(voice_id: &str, m: &Map<String, Value>) -> Value {
+    let title: String = normalize_ws(&py_str(m.get("title").unwrap_or(&Value::Null))).chars().take(80).collect();
+    let description: String = normalize_ws(&py_str(m.get("description").unwrap_or(&Value::Null))).chars().take(200).collect();
+    let author: String = normalize_ws(&py_str(m.get("author").unwrap_or(&Value::Null))).chars().take(80).collect();
+    let created: String = py_str(m.get("created").unwrap_or(&Value::Null)).chars().take(40).collect();
+    let lang: Vec<String> = m
+        .get("lang")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().take(8).map(|v| py_str(v).chars().take(16).collect()).collect())
+        .unwrap_or_default();
+    let tags: Vec<String> = m
+        .get("tags")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().take(12).map(|v| py_str(v).chars().take(32).collect()).collect())
+        .unwrap_or_default();
+    let cover = m
+        .get("cover")
+        .and_then(|v| v.as_str())
+        .filter(|s| s.starts_with("https://") && s.len() <= 300)
+        .map(|s| json!(s))
+        .unwrap_or(Value::Null);
+    let uses = m.get("uses").and_then(|v| v.as_i64()).unwrap_or(0).max(0);
+    let mine = m.get("mine").and_then(|v| v.as_bool()).unwrap_or(false);
+    json!({
+        "id": voice_id,
+        "title": if title.is_empty() { "Untitled voice".to_string() } else { title },
+        "lang": lang,
+        "tags": tags,
+        "description": description,
+        "cover": cover,
+        "uses": uses,
+        "author": author,
+        "created": created,
+        "mine": mine,
+        "fav": true,
+    })
+}
+
 async fn put_fav(kit: &Kit, voice_id: &str, body: &Value) -> Reply {
     if !valid_voice(voice_id) {
         return Reply::err(400, "Bad voice id.");
     }
     let snapshot = body.get("voice").cloned();
-    let mut data = match snapshot {
-        Some(Value::Object(m)) if m.get("id").and_then(|v| v.as_str()) == Some(voice_id) => Value::Object(m),
+    let data = match snapshot {
+        Some(Value::Object(m)) if m.get("id").and_then(|v| v.as_str()) == Some(voice_id) => {
+            sanitize_fav_snapshot(voice_id, &m)
+        }
         _ => match fish_get(kit, &format!("/model/{voice_id}"), &[]).await {
-            Ok(v) => voice_dict(&v, false),
+            Ok(v) => {
+                let mut d = voice_dict(&v, false);
+                if let Some(o) = d.as_object_mut() {
+                    o.insert("id".into(), json!(voice_id));
+                    o.insert("fav".into(), json!(true));
+                    o.remove("sample");
+                }
+                d
+            }
             Err((_, m)) => return Reply::err(502, m.chars().take(200).collect::<String>()),
         },
     };
-    if let Some(o) = data.as_object_mut() {
-        o.insert("id".into(), json!(voice_id));
-        o.insert("fav".into(), json!(true));
-        o.remove("sample"); // Fish sample links are signed and expire; previews are synthesized
-    }
     if let Err(e) = save_fav(kit, voice_id, &data) {
         return Reply::err(500, format!("Could not save that favorite ({e})."));
     }
@@ -800,7 +867,9 @@ async fn preview(kit: &Kit, body: &Value) -> Reply {
     } else {
         match kit.synthesize(&text, voice, &SynthOptions::default()).await {
             Ok((audio, dur)) => {
-                if let Err(e) = std::fs::write(&path, &audio) {
+                let tmp = dir.join(format!("{key}.{}.part", std::process::id()));
+                if let Err(e) = std::fs::write(&tmp, &audio).and_then(|_| std::fs::rename(&tmp, &path)) {
+                    let _ = std::fs::remove_file(&tmp);
                     return Reply::err(500, format!("Could not save the preview ({e})."));
                 }
                 let _ = kit.with_db(|c| {
@@ -892,8 +961,8 @@ async fn clone_start(kit: &Kit, req: &Request<'_>) -> Reply {
 
 async fn clone_state(kit: &Kit, job: &str) -> Reply {
     let row = match kit.store().job(job) {
-        Ok(Some(r)) => r,
-        Ok(None) => return Reply::err(404, "No such job."),
+        Ok(Some(r)) if r.kind == "clone" => r,
+        Ok(_) => return Reply::err(404, "No such job."),
         Err(e) => return Reply::err(500, format!("Could not read that job ({e}).")),
     };
     let mut out = json!({
@@ -903,7 +972,7 @@ async fn clone_state(kit: &Kit, job: &str) -> Reply {
         "progress": row.progress,
         "voice": Value::Null,
     });
-    if row.status == "done" && !row.result.is_empty() {
+    if row.status == "done" && valid_voice(&row.result) {
         let v = match fish_get(kit, &format!("/model/{}", row.result), &[]).await {
             Ok(v) => voice_dict(&v, true),
             Err(_) => json!({"id": row.result, "title": "", "lang": [], "tags": [], "cover": null, "mine": true}),
@@ -1523,6 +1592,35 @@ mod tests {
         assert_eq!(status, 200, "{out}");
         assert_eq!(out["ok"], true);
         assert_eq!(out["voice"], MINE);
+    }
+
+    #[tokio::test]
+    async fn clone_state_rejects_non_clone_jobs() {
+        let server = MockServer::start().await;
+        let (_dir, kit) = kit_at(&server.uri());
+        kit.store().put_job("not-a-clone", None, "export", "done", "done", 1.0, "/exports/a.mp3").unwrap();
+        let (status, _) = call(&kit, "GET", "voicelab/clone/not-a-clone", &[], json!(null)).await;
+        assert_eq!(status, 404);
+    }
+
+    #[test]
+    fn mp3_seconds_rejects_vbr_and_reserved_mpeg_version() {
+        // MPEG1 Layer3 128kbps 44.1kHz frame header + Xing VBR tag -> must return None
+        let mut vbr = vec![0u8; 512];
+        vbr[0] = 0xFF;
+        vbr[1] = 0xFB;
+        vbr[2] = 0x90;
+        vbr[3] = 0x00;
+        vbr[36..40].copy_from_slice(b"Xing");
+        assert_eq!(mp3_seconds(&vbr), None);
+
+        // Reserved version (ver == 1 -> bits 0b01 in header[1] >> 3 & 3) -> must return None
+        let mut bad_ver = vec![0u8; 512];
+        bad_ver[0] = 0xFF;
+        bad_ver[1] = 0xEB;
+        bad_ver[2] = 0x90;
+        bad_ver[3] = 0x00;
+        assert_eq!(mp3_seconds(&bad_ver), None);
     }
 
     #[tokio::test]

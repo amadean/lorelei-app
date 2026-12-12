@@ -41,8 +41,10 @@ const SEARCH_CHARS: usize = 2000;
 
 fn handle<'a>(kit: &'a Kit, req: Request<'a>) -> BoxFuture<'a, Reply> {
     Box::pin(async move {
-        if let Err(e) = prune_orphans(kit) {
-            return Reply::err(500, e);
+        if req.method != "GET" {
+            if let Err(e) = prune_orphans(kit) {
+                return Reply::err(500, e);
+            }
         }
         match (req.method, req.parts.as_slice()) {
             ("GET", ["collections"]) => list_collections(kit),
@@ -114,7 +116,9 @@ struct Flag {
 
 fn flags_map(kit: &Kit) -> Result<HashMap<String, Flag>, String> {
     kit.with_db(|c| {
-        let mut st = c.prepare("select doc, archived, completed, completed_at from shelves_flags")?;
+        let mut st = c.prepare(
+            "select doc, archived, completed, completed_at from shelves_flags where doc in (select id from docs)",
+        )?;
         let rows = st.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -132,9 +136,28 @@ fn flags_map(kit: &Kit) -> Result<HashMap<String, Flag>, String> {
     })
 }
 
+fn flag_for(kit: &Kit, doc: &str) -> Result<Flag, String> {
+    kit.with_db(|c| {
+        let row = c
+            .query_row(
+                "select archived, completed, completed_at from shelves_flags where doc = ?1",
+                [doc],
+                |r| {
+                    Ok(Flag {
+                        archived: r.get::<_, i64>(0)? != 0,
+                        completed: r.get::<_, i64>(1)? != 0,
+                        completed_at: r.get::<_, Option<f64>>(2)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(row.unwrap_or_default())
+    })
+}
+
 fn members_map(kit: &Kit) -> Result<HashMap<String, Vec<String>>, String> {
     kit.with_db(|c| {
-        let mut st = c.prepare("select collection, doc from shelves_members")?;
+        let mut st = c.prepare("select collection, doc from shelves_members where doc in (select id from docs)")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         let mut out: HashMap<String, Vec<String>> = HashMap::new();
         for row in rows {
@@ -147,7 +170,9 @@ fn members_map(kit: &Kit) -> Result<HashMap<String, Vec<String>>, String> {
 
 fn listened_map(kit: &Kit) -> Result<HashMap<String, f64>, String> {
     kit.with_db(|c| {
-        let mut st = c.prepare("select doc, sum(seconds) s from shelves_sessions group by doc")?;
+        let mut st = c.prepare(
+            "select doc, sum(seconds) s from shelves_sessions where doc in (select id from docs) group by doc",
+        )?;
         let rows = st.query_map([], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, Option<f64>>(1)?.unwrap_or(0.0)))
         })?;
@@ -164,8 +189,7 @@ fn prune_orphans(kit: &Kit) -> Result<(), String> {
     kit.with_db(|c| {
         c.execute_batch(
             "delete from shelves_members where doc not in (select id from docs);\
-             delete from shelves_flags where doc not in (select id from docs);\
-             delete from shelves_sessions where doc not in (select id from docs);",
+             delete from shelves_flags where doc not in (select id from docs);",
         )
     })
 }
@@ -389,7 +413,7 @@ fn list_collections(kit: &Kit) -> Reply {
     let rows = kit.with_db(|c| {
         let mut st = c.prepare(
             "select c.id, c.name, c.created, \
-             (select count(*) from shelves_members m where m.collection = c.id) n \
+             (select count(*) from shelves_members m where m.collection = c.id and m.doc in (select id from docs)) n \
              from shelves_collections c order by c.name collate nocase",
         )?;
         let it = st.query_map([], |r| {
@@ -610,11 +634,10 @@ fn set_flags(kit: &Kit, body: &Value) -> Reply {
         Ok(false) => return Reply::err(404, "That document is not in the library."),
         Err(e) => return Reply::err(500, e),
     }
-    let flags = match flags_map(kit) {
-        Ok(m) => m,
+    let cur = match flag_for(kit, &doc) {
+        Ok(f) => f,
         Err(e) => return Reply::err(500, e),
     };
-    let cur = flags.get(&doc).cloned().unwrap_or_default();
     let archived = match body.get("archived") {
         Some(v) => truthy(v),
         None => cur.archived,
@@ -671,8 +694,28 @@ fn library(kit: &Kit, req: &Request) -> Reply {
         Ok(r) => r,
         Err(e) => return Reply::err(500, e),
     };
-    if !q.trim().is_empty() {
+    let terms: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
+    if !terms.is_empty() {
         for it in rows.iter_mut() {
+            if (filter == "archived") != it.archived {
+                continue;
+            }
+            if filter == "progress" && (it.completed || !(it.progress > 0.0 && it.progress < 0.995)) {
+                continue;
+            }
+            if filter == "finished" && !it.completed {
+                continue;
+            }
+            if !kind.is_empty() && it.kind != kind {
+                continue;
+            }
+            if !collection_id.is_empty() && !it.collections.iter().any(|c| c == &collection_id) {
+                continue;
+            }
+            let meta_hay = format!("{}\n{}", it.title, it.author).to_lowercase();
+            if terms.iter().all(|t| meta_hay.contains(t)) {
+                continue;
+            }
             it.text = head_text(kit, &it.id);
         }
     }
@@ -747,8 +790,12 @@ fn listen(kit: &Kit, body: &Value) -> Reply {
     if !day_shape(&day) {
         return Reply::err(400, "The day must look like 2026-12-10.");
     }
-    if NaiveDate::parse_from_str(&day, "%Y-%m-%d").is_err() {
-        return Reply::err(400, "That is not a real date.");
+    let parsed_day = match NaiveDate::parse_from_str(&day, "%Y-%m-%d") {
+        Ok(d) => d,
+        Err(_) => return Reply::err(400, "That is not a real date."),
+    };
+    if parsed_day > today() + Duration::days(1) {
+        return Reply::err(400, "Listening day cannot be in the future.");
     }
     let res = kit.with_db(|c| {
         c.execute(
@@ -781,9 +828,9 @@ fn stats(kit: &Kit, days: i64) -> Reply {
     let by_day = match kit.with_db(|c| {
         let mut st = c.prepare(
             "select day, sum(seconds) s from shelves_sessions \
-             where doc in (select id from docs) and day >= ?1 group by day",
+             where doc in (select id from docs) and day >= ?1 and day <= ?2 group by day",
         )?;
-        let it = st.query_map(rusqlite::params![start_s], |r| {
+        let it = st.query_map(rusqlite::params![start_s, end_s], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, Option<f64>>(1)?.unwrap_or(0.0)))
         })?;
         let mut m = HashMap::new();
@@ -811,15 +858,15 @@ fn stats(kit: &Kit, days: i64) -> Reply {
 
     let agg = match kit.with_db(|c| {
         let total: f64 = c.query_row(
-            "select coalesce(sum(seconds), 0.0) s from shelves_sessions where doc in (select id from docs)",
-            [],
+            "select coalesce(sum(seconds), 0.0) s from shelves_sessions where doc in (select id from docs) and day <= ?1",
+            [&end_s],
             |r| r.get(0),
         )?;
         let mut st = c.prepare(
-            "select distinct day from shelves_sessions where doc in (select id from docs) and seconds > 0",
+            "select distinct day from shelves_sessions where doc in (select id from docs) and day <= ?1 and seconds > 0",
         )?;
         let heard = st
-            .query_map([], |r| r.get::<_, String>(0))?
+            .query_map([&end_s], |r| r.get::<_, String>(0))?
             .collect::<rusqlite::Result<HashSet<String>>>()?;
         let docs: i64 = c.query_row("select count(*) n from docs", [], |r| r.get(0))?;
         let archived: i64 = c.query_row(
@@ -827,12 +874,17 @@ fn stats(kit: &Kit, days: i64) -> Reply {
             [],
             |r| r.get(0),
         )?;
-        Ok((total, heard, docs, archived))
+        let finished_count: i64 = c.query_row(
+            "select count(*) n from shelves_flags where completed = 1 and doc in (select id from docs)",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok((total, heard, docs, archived, finished_count))
     }) {
         Ok(v) => v,
         Err(e) => return Reply::err(500, e),
     };
-    let (total, heard, docs, archived) = agg;
+    let (total, heard, docs, archived, finished_count) = agg;
 
     let finished_docs = match kit.with_db(|c| {
         let mut st = c.prepare(
@@ -855,9 +907,9 @@ fn stats(kit: &Kit, days: i64) -> Reply {
     let top = match kit.with_db(|c| {
         let mut st = c.prepare(
             "select s.doc, sum(s.seconds) s, d.title, d.author from shelves_sessions s \
-             join docs d on d.id = s.doc group by s.doc order by s desc limit 5",
+             join docs d on d.id = s.doc where s.day <= ?1 group by s.doc order by s desc limit 5",
         )?;
-        let it = st.query_map([], |r| {
+        let it = st.query_map([&end_s], |r| {
             Ok(json!({
                 "id": r.get::<_, String>(0)?,
                 "title": r.get::<_, String>(2)?,
@@ -878,7 +930,7 @@ fn stats(kit: &Kit, days: i64) -> Reply {
         "week_seconds": r1(week_seconds),
         "today_seconds": r1(*by_day.get(&end_s).unwrap_or(&0.0)),
         "streak": streak(&heard, end),
-        "finished": finished_docs.len(),
+        "finished": finished_count,
         "finished_docs": finished_docs,
         "top": top,
         "docs": docs,
@@ -1278,5 +1330,23 @@ mod tests {
         assert_eq!(s["week"].as_array().unwrap().len(), 7);
         assert_eq!(s["week"][6]["day"], "2026-12-12");
         assert_eq!(s["total_seconds"], 180.0);
+    }
+
+    #[tokio::test]
+    async fn stats_finished_counts_past_twelve_and_listen_rejects_future_dates() {
+        let (_dir, kit) = kit();
+        set_today(NaiveDate::from_ymd_opt(2026, 12, 10));
+        let mut last = String::new();
+        for i in 0..14 {
+            let id = add_doc(&kit, &format!("Book number {i}."), &format!("Book {i}"));
+            call(&kit, "POST", "shelves/flags", json!({ "doc": id, "completed": true })).await;
+            last = id;
+        }
+        let (_, s) = call(&kit, "GET", "shelves/stats", json!(null)).await;
+        assert_eq!(s["finished"], 14);
+        assert_eq!(s["finished_docs"].as_array().unwrap().len(), 12);
+
+        let (st, _) = call(&kit, "POST", "shelves/listen", json!({ "doc": last, "seconds": 30, "day": "2026-12-15" })).await;
+        assert_eq!(st, 400);
     }
 }
